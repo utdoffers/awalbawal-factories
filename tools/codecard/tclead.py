@@ -31,6 +31,9 @@ EXTRA = """
 .cd.hot{background:#f27a1a}
 .cd.no{background:#eaf6ed;color:#1f7a34;letter-spacing:0;direction:rtl;font-size:22px}
 .n{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.also{flex:none;background:#fff;border-radius:22px;margin-top:16px;padding:14px 26px;display:flex;align-items:center;gap:16px;font-size:28px;font-weight:700;white-space:nowrap;overflow:hidden}   /* 🧩 WP-1290: العرضُ الثاني */
+.also .l{color:#888;font-weight:400} .also .b{font-weight:400;color:#555} .also .b em{font-style:normal;color:#e0302e;font-weight:700}
+.also .cd{font-size:26px;padding:4px 16px;margin-inline-start:auto}
 .cat .c{padding:0 18px 4px;font-size:21px;color:#8a8a8a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* 🏷️ WP-1193: «في موقع أديداس 299 · في نمشي 249» — بس لما ترينديول أرخص */
 """
 CSS = _BASE + EXTRA
@@ -127,15 +130,24 @@ def lead_html(it, pics):
         cmp = ('<div class="c">%s</div>' % E(p["cmp"])) if p.get("cmp") else ""   # 🏷️ WP-1193 (D-446)
         cells.append('<div class="cat">%s<div class="ph"><img src="%s"></div><div class="t">%s</div><div class="p">من<b>%s</b>ريال</div>%s</div>'
                      % (off, pics[i] if i < len(pics) else "", E(p.get("type")), E(num(p.get("now"))), cmp))
+    also = ""   # 🧩 WP-1290 (قوله 29/11 «٣ بعدين ٢»): خانة 5:00 بعرضين ⇒ الأقوى «ماركة اليوم» والثاني سطرٌ تحته (نفسُ التغريدة)
+    a = it.get("also")
+    if a and a.get("name"):
+        bits = []
+        if a.get("upto"): bits.append("خصم يوصل <em>%d%%</em>" % int(a["upto"]))
+        if a.get("code") and a.get("extra"): bits.append("خصم إضافي %d%% بالكود" % int(a["extra"]))
+        acd = ('<div class="cd">%s</div>' % E(a["code"])) if a.get("code") else ""
+        also = '<div class="also"><span class="l">وعرض ثاني:</span><span>%s</span><span class="b">%s</span>%s</div>' % (E(a["name"]), PCT(" · ".join(bits)), acd)
+        it = dict(it, links=2)
     lk = "الرابط في التغريدة" if int(it.get("links") or 0) == 1 else "الروابط في التغريدة"   # 🔗 WP-1235: رابطٌ واحد ⇒ «الرابط»
     bar = ('<span>وبكود <b>%s</b> تنزل أكثر</span><span>%s</span>' % (E(it["code"]), lk)) if it.get("code") else '<span>%s</span><span></span>' % lk
     return ('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>%s</style></head><body>' + (TOP if when else TOP_PLAIN) +
-            '<h1>%s <em>%s</em></h1>%s<div class="chips">%s</div><div class="g3 fill n%d">%s</div><div class="bar">%s</div>'
+            '<h1>%s <em>%s</em></h1>%s<div class="chips">%s</div><div class="g3 fill n%d">%s</div>%s<div class="bar">%s</div>'
             '<div class="foot"><span>الأسعار من ترينديول %s قبل الكود · تتغير بأي لحظة</span><span dir="ltr">@awalbawal_sa</span></div>'
             '</body></html>') % (CSS + FILL, E(when), E(it.get("brand")), (E(it["offer"]) if it.get("offer") else "من %s ريال" % E(num(it.get("from")))),
                                  # 🎁 WP-1227: حسبةُ العرض سطرٌ تحت العنوان («3 قطع بـ130 ريال بدل 300») — في العنوان نفسه كانت تطلع برّا الصورة
                                  ('<div style="font-size:46px;font-weight:700;color:#1f1f1f;margin:-4px 0 16px">%s</div>' % E(it["math"])) if it.get("offer") and it.get("math") else "",
-                                 '<div class="plus">+</div>'.join(chips), min(len(cells), 6), "".join(cells), bar, E(day_ar(it.get("date"))))
+                                 '<div class="plus">+</div>'.join(chips), min(len(cells), 6), "".join(cells), also, bar, E(day_ar(it.get("date"))))
 
 
 def rest_html(it, pics=None):
@@ -174,12 +186,14 @@ def _shoot(html_txt, name, scale=2, fill=False):
         pg.goto("file://" + path, wait_until="networkidle", timeout=60000)
         pg.wait_for_timeout(800)
         pg.evaluate("""() => { const h = document.querySelector('h1'); let f = 76;
-          while (h.scrollWidth > h.clientWidth + 2 && f > 52) { f -= 2; h.style.fontSize = f + 'px'; }
+          while (h.scrollWidth > h.clientWidth + 2 && f > 40) { f -= 2; h.style.fontSize = f + 'px'; }   /* 🧩 WP-1290: كان 52 ⇒ «La Vie En Rose وإتش آند إم وغيرها من 35 ريال» ما تنرسم (محاكاة 17/11) */
           /* 🧩 WP-1080: اسمُ السطر يصغر لين يدخل كاملًا (15/11: «s Perfumes» و«trongville» — القصُّ بنقاطٍ في سطرٍ عربيٍّ فيه لاتيني يقصّ من أوّل الكلمة) */
           for (const a of document.querySelectorAll('.nm .a')) { let g = parseFloat(getComputedStyle(a).fontSize);
             while (a.scrollWidth > a.clientWidth + 2 && g > 26) { g -= 2; a.style.fontSize = g + 'px'; } }
           /* 🧱 WP-1087: واسمُ المنتج في «ماركة اليوم» كذلك — كان يُقصّ بنقاطٍ من أوّل الكلمة اللاتينيّة («...den Rose»)
              يصغر لين 22 ثمّ ينزل سطرين (الصورةُ تصغر لا السعر) */
+          for (const t of document.querySelectorAll('.also')) { let g = parseFloat(getComputedStyle(t).fontSize);   /* 🧩 WP-1290: سطرُ العرض الثاني يصغر لين يدخل */
+            while (t.scrollWidth > t.clientWidth + 2 && g > 20) { g -= 1; t.style.fontSize = g + 'px'; } }
           for (const t of document.querySelectorAll('.cat .t')) { let g = parseFloat(getComputedStyle(t).fontSize);
             while (t.scrollWidth > t.clientWidth + 2 && g > 22) { g -= 1; t.style.fontSize = g + 'px'; }
             if (t.scrollWidth > t.clientWidth + 2) { t.style.whiteSpace = 'normal'; t.style.lineHeight = '1.25'; } } }""")
@@ -187,7 +201,7 @@ def _shoot(html_txt, name, scale=2, fill=False):
           foot: document.querySelector('.foot').getBoundingClientRect().bottom,
           wide: (() => { const h = document.querySelector('h1'); return h.scrollWidth > h.clientWidth + 2; })(),
           broken: [...document.images].filter(i => !i.complete || !i.naturalWidth).length,
-          name: [...document.querySelectorAll('.nm .a'), ...document.querySelectorAll('.cat .t')].filter(a => a.scrollWidth > a.clientWidth + 2 || a.scrollHeight > a.clientHeight + 4).length,   // 🧱 WP-1087: وأسماءُ «ماركة اليوم»
+          name: [...document.querySelectorAll('.nm .a'), ...document.querySelectorAll('.cat .t'), ...document.querySelectorAll('.also')].filter(a => a.scrollWidth > a.clientWidth + 2 || a.scrollHeight > a.clientHeight + 4).length,   // 🧱 WP-1087: وأسماءُ «ماركة اليوم»
           cut: [...document.querySelectorAll('.cat')].filter(c => { const p = c.querySelector('.p'); return p && p.getBoundingClientRect().bottom > c.getBoundingClientRect().bottom + 1; }).length,
           gap: (() => { const els = [...document.body.children].filter(e => e.getBoundingClientRect().height > 0);
                         return Math.max(0, ...els.map((e, i) => (i + 1 < els.length ? els[i + 1].getBoundingClientRect().top : document.body.getBoundingClientRect().bottom) - e.getBoundingClientRect().bottom)); })() })""")
