@@ -32,7 +32,7 @@ def main():
             say("   🖌️", it["okey"], f"{len(jpg)//1024}KB {W}×{H} (جافّ)"); continue
         st2, r = api_post("/api/nmstamp/upload", {"okey": it["okey"], "sig": it["sig"], "jpg": base64.b64encode(jpg).decode()})
         if st2 == 200 and r.get("ok"): up += 1; say("   ✅", it["okey"], it.get("code"), f"{len(jpg)//1024}KB")
-        elif st2 == 413: big += 1; say("   ⏭️", it["okey"], f"{len(jpg)//1024}KB", r.get("why") or "أكبر من السقف", "— تبقى الأصليّة")   # 📦 WP-1288: صورةٌ وحدة ما تطيّح التشغيل
+        elif st2 == 413 and "السقف" in str(r.get("why") or ""): big += 1; say("   ⏭️", it["okey"], f"{len(jpg)//1024}KB", r.get("why") or "أكبر من السقف", "— تبقى الأصليّة")   # 📦 WP-1288: صورةٌ وحدة ما تطيّح التشغيل  ·  🧐 413 لسببٍ ثاني يبقى فشلًا
         else: fail += 1; say("   ❌", it["okey"], st2, r.get("why") or r)
         time.sleep(0.3)
     say(f"🧾 الشريط: رُفعت {up} · تُخطّيت {skip} · أكبر من السقف {big} · فشلت {fail}")

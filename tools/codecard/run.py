@@ -75,7 +75,7 @@ def main():
             say("   🖌️", tag, f"{len(jpg)//1024}KB (جافّ)"); continue
         st2, r = api_post("/api/cc/upload", {"ckey": it["ckey"], "sig": it["sig"], "jpg": base64.b64encode(jpg).decode()})
         if st2 == 200 and r.get("ok"): up += 1; say("   ✅", tag, f"{len(jpg)//1024}KB")
-        elif st2 == 413: big += 1; say("   ⏭️", tag, f"{len(jpg)//1024}KB", r.get("why") or "أكبر من السقف", "— يبقى النص")   # 📦 WP-1288
+        elif st2 == 413 and "السقف" in str(r.get("why") or ""): big += 1; say("   ⏭️", tag, f"{len(jpg)//1024}KB", r.get("why") or "أكبر من السقف", "— يبقى النص")   # 📦 WP-1288  ·  🧐 413 لسببٍ ثاني يبقى فشلًا
         else: fail += 1; say("   ❌", tag, st2, r.get("why") or r)
         time.sleep(0.3)
     say(f"🧾 رُسمت: إعلان {done['poster']} · شعار {done['logo']} · اسم {done['name']} · رُفعت {up} · أكبر من السقف {big} · فشلت {fail}")
