@@ -6,14 +6,14 @@
 # ⚖️ الكودُ والعبارةُ من البيانات حرفًا (todo) — لا كودَ مكتوبٌ هنا. كلُّ سطرٍ باتجاهٍ واحد (العربيُّ بـraqm · الكودُ لاتينيّ وحدَه).
 import io
 from PIL import Image, ImageDraw
-from render import txt, contain, flat, rounded_mask, WW, CH2, GOLD, LINE
+from render import txt, contain, flat, rounded_mask, WW, CH2, GOLD, LINE, to_jpeg
 
 W, H = 2160, 2700
 PANEL = (60, 60, 2100, 2240)          # إطارُ صورة المنتج
 STRIP = (60, 2290, 2100, 2640)        # شريطُ الكود
 PILL = (130, 2350, 1000, 2580)        # كبسولةُ الكود (يسار الشريط)
 
-def render_nm(item, product=None):
+def render_nm(item, product=None, max_b64=None):
     """item: {code, label} · product: PIL Image أو None ⇒ JPEG bytes بمقاس 2160×2700 بالضبط."""
     code = str(item["code"]).strip()
     label = str(item.get("label") or "كود الخصم").strip()
@@ -30,5 +30,4 @@ def render_nm(item, product=None):
     txt(d, (STRIP[2] - 90, cy), label, True, 88, (255, 255, 255), anchor="rm", maxw=STRIP[2] - 90 - PILL[2] - 60)
     d.rounded_rectangle(PILL, (PILL[3] - PILL[1]) // 2, fill=GOLD)
     txt(d, ((PILL[0] + PILL[2]) // 2, cy), code, True, 150, CH2, anchor="mm", rtl=False, maxw=PILL[2] - PILL[0] - 120)
-    out = io.BytesIO(); im.save(out, "JPEG", quality=86, optimize=True, progressive=True)
-    return out.getvalue()
+    return to_jpeg(im, 86, max_b64)   # 📦 WP-1288: تحت سقف اللوحة (صورُ ترينديول المزدحمة تتجاوز 1.2MB بجودة 86)

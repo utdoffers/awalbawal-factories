@@ -6,7 +6,7 @@
 # ⚖️ لا ينشر شيئًا: النشرُ في النظام يأخذ البطاقةَ إن وُجدت، وإلّا نصًّا كما كان.
 #    كلُّ تخطٍّ يقول سببَه في التقرير. السرّ TT_BOT_KEY نفسُه (يرى أبوابَه المسمّاة فقط).
 import base64, json, os, sys, time, urllib.request, urllib.error
-from render import render, load_image
+from render import render, load_image, b64_len
 
 BASE = os.environ.get("OS_BASE", "https://os.awalbawal.com").rstrip("/")
 KEY = os.environ.get("TT_BOT_KEY", "")
@@ -60,21 +60,25 @@ def main():
     items = t.get("items") or []
     need = [i for i in items if not i.get("fresh")]
     say(f"🎟️ أكواد منشورة: {len(items)} · تحتاج رسمًا: {len(need)} · التصميم {t.get('layout')}")
-    done = {"poster": 0, "logo": 0, "name": 0}; up = fail = 0
+    done = {"poster": 0, "logo": 0, "name": 0}; up = fail = big = 0
+    cap = t.get("max_b64")   # 📦 WP-1288: سقفُ اللوحة منها لا من هنا
     for it in need[:MAX_PER_RUN]:
         p, l, kind = pick(it)
-        jpg = render(it, poster=p, logo=l)
+        jpg = render(it, poster=p, logo=l, max_b64=cap)
         done[kind] += 1
         tag = f"{it['store']} · {it['code']} · {kind}" + (" · (صورتُه محجوبة بقراره)" if it.get("poster_blocked") else "")
+        if not DRY and cap and b64_len(len(jpg)) > int(cap):
+            big += 1; say("   ⏭️", tag, f"{len(jpg)//1024}KB أكبر من سقف اللوحة حتى بأقل جودة — يبقى النص"); continue
         if DRY:
             os.makedirs("out", exist_ok=True)
             open(os.path.join("out", it["ckey"].replace("|", "_").replace("/", "_") + ".jpg"), "wb").write(jpg)
             say("   🖌️", tag, f"{len(jpg)//1024}KB (جافّ)"); continue
         st2, r = api_post("/api/cc/upload", {"ckey": it["ckey"], "sig": it["sig"], "jpg": base64.b64encode(jpg).decode()})
         if st2 == 200 and r.get("ok"): up += 1; say("   ✅", tag, f"{len(jpg)//1024}KB")
+        elif st2 == 413: big += 1; say("   ⏭️", tag, f"{len(jpg)//1024}KB", r.get("why") or "أكبر من السقف", "— يبقى النص")   # 📦 WP-1288
         else: fail += 1; say("   ❌", tag, st2, r.get("why") or r)
         time.sleep(0.3)
-    say(f"🧾 رُسمت: إعلان {done['poster']} · شعار {done['logo']} · اسم {done['name']} · رُفعت {up} · فشلت {fail}")
+    say(f"🧾 رُسمت: إعلان {done['poster']} · شعار {done['logo']} · اسم {done['name']} · رُفعت {up} · أكبر من السقف {big} · فشلت {fail}")
     if fail and not up: sys.exit(1)
 
 if __name__ == "__main__":

@@ -78,7 +78,21 @@ def code_bar(img, d, code, y, h, label=True):
     else:
         txt(d, (540, y + h // 2), code, True, 112, GOLD, anchor="mm", rtl=False, maxw=640)
 
-def render(item, poster=None, logo=None):
+# 📦 WP-1288: صورةٌ أكبر من سقف اللوحة كانت تطيّح كلَّ تشغيل (413 · ٢٥ فشل على صورة ترينديول وحدة 27–28/11).
+#    الجودةُ تنزل درجاتٍ لين تدخل تحت السقف — والسقفُ تقوله اللوحة في todo (max_b64) لا رقمٌ هنا. المقاسُ ما يتغيّر.
+JPEG_STEPS = (8, 16, 24, 32)          # كم درجةً تنزل الجودةُ عن الأولى في كلِّ محاولة
+def b64_len(n): return 4 * ((n + 2) // 3)
+def to_jpeg(im, quality, max_b64=None):
+    """JPEG bytes — بالجودة الأولى، وإن زاد على max_b64 نزلت درجاتٍ. ما دخل حتى بأقلّها ⇐ يرجع أصغرَ ما انرسم (والمُنادي يتخطّاه)."""
+    best = None
+    for q in (quality,) + tuple(quality - s for s in JPEG_STEPS):
+        out = io.BytesIO(); im.save(out, "JPEG", quality=q, optimize=True, progressive=True)
+        b = out.getvalue()
+        if best is None or len(b) < len(best): best = b
+        if not max_b64 or b64_len(len(b)) <= int(max_b64): return b
+    return best
+
+def render(item, poster=None, logo=None, max_b64=None):
     """item: {code, store, value} · poster/logo: PIL Images أو None ⇒ JPEG bytes"""
     img, d = frame()
     code, store = str(item["code"]).strip(), str(item["store"]).strip()
@@ -109,8 +123,7 @@ def render(item, poster=None, logo=None):
         d.line((420, 550, 660, 550), fill=GOLD, width=3)
         txt(d, (540, 665), "كود الخصم", True, 42, GD, maxw=400)
         code_bar(img, d, code, 700, 160, label=False)
-    out = io.BytesIO(); img.save(out, "JPEG", quality=88, optimize=True, progressive=True)
-    return out.getvalue()
+    return to_jpeg(img, 88, max_b64)   # 📦 WP-1288
 
 def load_image(data, url=""):
     """bytes ⇒ PIL · SVG بـcairosvg · أو None"""
