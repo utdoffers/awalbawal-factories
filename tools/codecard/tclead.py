@@ -192,6 +192,8 @@ def _shoot(html_txt, name, scale=2, fill=False):
             while (a.scrollWidth > a.clientWidth + 2 && g > 26) { g -= 2; a.style.fontSize = g + 'px'; } }
           /* 🧱 WP-1087: واسمُ المنتج في «ماركة اليوم» كذلك — كان يُقصّ بنقاطٍ من أوّل الكلمة اللاتينيّة («...den Rose»)
              يصغر لين 22 ثمّ ينزل سطرين (الصورةُ تصغر لا السعر) */
+          for (const t of document.querySelectorAll('.cat.ctile .bn, .cat .br .nmb')) { let g = parseFloat(getComputedStyle(t).fontSize);   /* 🧱 WP-1297 */
+            while (t.scrollWidth > t.clientWidth + 2 && g > 20) { g -= 1; t.style.fontSize = g + 'px'; } }
           for (const t of document.querySelectorAll('.also')) { let g = parseFloat(getComputedStyle(t).fontSize);   /* 🧩 WP-1290: سطرُ العرض الثاني يصغر لين يدخل */
             while (t.scrollWidth > t.clientWidth + 2 && g > 20) { g -= 1; t.style.fontSize = g + 'px'; } }
           for (const t of document.querySelectorAll('.cat .t')) { let g = parseFloat(getComputedStyle(t).fontSize);
@@ -243,3 +245,52 @@ def render_rest(it, scale=2, fetch=None):
                 except Exception:
                     pass
     return _shoot(rest_html(it, pics), "_tcrest.html", scale)
+
+# 🧱 ═══ WP-1297 (قوله 2026-11-30 «٣» ثمّ «مابي شي يطيح» ثمّ «ابني») — الشكلُ الواحد لكلِّ خانات حملات ترينديول ═══
+#   شبكةُ «ماركة اليوم» نفسُها (FILL · n1–n4) — كلُّ خانةٍ عرض: منتجُه (صورة · اسمه · سعره · خصمه) وتحته ماركتُه وكودُه،
+#   أو **بطاقةُ كود** (اسمُ الماركة · الكود · الخصم) بنفس مقاس خانة المنتج — لا حرفٌ في دائرة ولا سطرٌ بلا منتج.
+#   (الصنفُ ctile لا code: ‎.code‎ في tcpack فيه margin-top:auto فتنزل البطاقةُ تحت ونصُّ خانتها فاضي — قِيس بالرسم)
+GRID = """
+.cat .br{display:flex;align-items:center;gap:10px;padding:2px 18px 14px;flex:none}
+.cat .br .nmb{flex:1;min-width:0;font-size:24px;font-weight:700;color:#333;white-space:nowrap;overflow:hidden}
+.cat .br .cd{font-size:22px;padding:3px 12px}
+.g3.fill .cat.ctile,.cat.ctile{background:#fff4ea;justify-content:center;align-items:center;text-align:center;padding:24px;align-self:stretch;height:auto;box-sizing:border-box}
+.cat.ctile .bn{font-size:54px;font-weight:800;color:#1c1c1c;white-space:nowrap;overflow:hidden;max-width:100%}
+.cat.ctile .up{font-size:32px;color:#555;margin-top:14px}
+.cat.ctile .up em{font-style:normal;color:#e0302e;font-weight:700}
+.cat.ctile .cd{font-size:40px;padding:10px 26px;margin-top:22px}
+.cat.ctile .ex{font-size:26px;color:#c4560a;font-weight:700;margin-top:12px}
+"""
+
+
+def grid_html(it, pics):
+    cells = []
+    for i, x in enumerate((it.get("cells") or [])[:4]):
+        cd = ('<div class="cd">%s</div>' % E(x["code"])) if x.get("code") else '<div class="cd no">الخصم في السلة</div>'
+        if x.get("tile") == "product":
+            off = ('<div class="o">-%d%%</div>' % int(x["off"])) if x.get("off") else ""
+            cells.append('<div class="cat">%s<div class="ph"><img src="%s"></div><div class="t">%s</div><div class="p"><b>%s</b>ريال</div>'
+                         '<div class="br"><span class="nmb">%s</span>%s</div></div>'
+                         % (off, pics.get(i, ""), E(x.get("type")), E(num(x.get("now"))), E(x.get("name")), cd))
+        else:
+            up = ('<div class="up">%s</div>' % PCT("خصم يوصل <em>%d%%</em>" % int(x["upto"]))) if x.get("upto") else ""
+            ex = ('<div class="ex">%s</div>' % PCT("خصم إضافي %d%% بالكود" % int(x["extra"]))) if x.get("code") and x.get("extra") else ""
+            cells.append('<div class="cat ctile"><div class="bn">%s</div>%s%s%s</div>' % (E(x.get("name")), up, cd, ex))
+    more = int(it.get("more") or 0)
+    lk = "الرابط في التغريدة" if int(it.get("links") or 0) == 1 else "الروابط في التغريدة"
+    bar = '<span>كل عرض بكوده</span><span>%s%s</span>' % (lk, " · وغيرها في النص" if more else "")   # 🔢 Q1945: لا عددَ لما في المنشور
+    return ('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>%s</style></head><body>' + TOP +
+            '<h1>%s</h1><div class="g3 fill n%d">%s</div><div class="bar">%s</div>'
+            '<div class="foot"><span>الأسعار من ترينديول %s قبل الكود · تتغير بأي لحظة</span><span dir="ltr">@awalbawal_sa</span></div>'
+            '</body></html>') % (CSS + FILL + GRID, E(it.get("when") or ""), HEAD(it.get("head")), max(1, len(cells)), "".join(cells), bar, E(day_ar(it.get("date"))))
+
+
+def render_grid(it, fetch, scale=2):
+    """🧱 WP-1297 ⇒ (jpg, مشكلة أو None) — صورةُ منتجٍ ما نزلت ⇒ مشكلة (لا رفع · ينزل بصور منتجاته)."""
+    pics = {}
+    for i, x in enumerate((it.get("cells") or [])[:4]):
+        if x.get("tile") == "product":
+            u = img_uri(fetch(x.get("img")))
+            if not u: return None, "صورةُ منتجٍ ما نزلت (%s)" % x.get("name")
+            pics[i] = u
+    return _shoot(grid_html(it, pics), "_tcgrid.html", scale, fill=True)

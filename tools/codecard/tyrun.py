@@ -86,7 +86,7 @@ def td_cards(items):
     «lead» ⇒ قالبُ ماركة اليوم · «rest» ⇒ قائمةُ العروض. أيُّ عيبٍ مقيس ⇒ لا رفع (تنزل بصور منتجاتها لا بصورةٍ غلط)."""
     if not items: return True
     try:
-        from tclead import render_lead, render_rest
+        from tclead import render_lead, render_rest, render_grid   # 🧱 WP-1297
     except Exception as e:
         say("   ❌ 🖼️ tclead تعذّر:", repr(e)[:200]); return False
     ok = True
@@ -94,10 +94,11 @@ def td_cards(items):
         cid = it.get("cid")
         if it.get("fresh"): say(f"🖼️ {cid}: مرسومةٌ ببصمة نصّها"); continue
         try:
-            jpg, why = render_lead(it, fetch_img) if it.get("kind") == "lead" else render_rest(it, fetch=fetch_img)   # 🖼️ WP-1064: صورُ القائمة
+            k = it.get("kind")
+            jpg, why = render_grid(it, fetch_img) if k == "grid" else render_lead(it, fetch_img) if k == "lead" else render_rest(it, fetch=fetch_img)   # 🧱 WP-1297 · 🖼️ WP-1064
         except Exception as e:
             say(f"   ❌ 🖼️ {cid}:", repr(e)[:200]); ok = False; continue
-        tag = (it.get("brand") or "") + f" · {len(it.get('items') or it.get('rows') or [])}"
+        tag = (it.get("brand") or "") + f" · {len(it.get('items') or it.get('rows') or it.get('cells') or [])}"
         if why: say(f"   🚫 🖼️ {cid}", tag, "·", why); ok = False; continue
         if DRY:
             os.makedirs("out", exist_ok=True); open(os.path.join("out", f"{cid}.jpg"), "wb").write(jpg)
