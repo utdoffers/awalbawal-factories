@@ -608,6 +608,75 @@ def mix_html(it, pg):
         "".join(sub), "".join(mx_tile(t) for t in items), E(it.get("foot")))
 
 
+# 🖼️ ═══ WP-1315 — قالبُ «متجر اليوم بعروضه» (so1): نفسُ ثيم sd1 (الفاتح · الذهبيّ) بلا صور منتجات ═══
+#   قوله 1/12 «١ بشكل جذري بدون ترقيع» بعد باث آند بودي ووركس 2:41م (صورتُها بطاقةُ كودٍ مربّعة 1080×1080 فيها الكود بس):
+#   كلُّ قسمٍ بطاقةٌ باسمه وعرضه · العنوانُ المتجر والعرضُ المشترك · وتحت شريطُ الكود (وشرطُه) — كلُّ نصٍّ من الخادم
+#   (lib/storeofday.js · sdOffersCardItem). لا صورةَ من موقعه (Q1719: لا بنرات) ⇒ رمزُ هديّةٍ مرسوم بدل الصورة.
+SO_TAG = ('<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#a07c11" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
+          '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/>'
+          '<path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>')
+CSS_SO = CSS + """
+h1{margin-bottom:0}
+.gl{font-size:54px;font-weight:700;color:#e0a91a;line-height:1.3;white-space:nowrap;margin-bottom:6px}
+.subt{margin-bottom:22px}
+.grid{gap:16px}
+.card.so{flex-direction:row;align-items:center;gap:16px;padding:18px 22px}
+.so .ic{flex:none;width:84px;height:84px;border-radius:24px;background:#fdf3d6;display:flex;align-items:center;justify-content:center}
+.so .ic svg{width:48px;height:48px}
+.so .info{justify-content:center;gap:12px}
+.so .nm{display:block;-webkit-line-clamp:unset;overflow:visible;font-size:34px;line-height:1.4;padding-bottom:6px}
+.so .of{align-self:flex-start;background:#1c1c1c;color:#f2c94c;border-radius:30px;padding:6px 18px;font-size:24px;font-weight:700;white-space:nowrap;max-width:100%%;overflow:hidden;text-overflow:ellipsis}
+.so.span2{justify-content:center}
+.so1c .card.so{padding:22px 34px;gap:24px} .so1c .so .nm{font-size:40px} .so1c .so .of{font-size:27px} .so1c .so .ic{width:100px;height:100px} .so1c .so .ic svg{width:58px;height:58px}
+.cbar{margin-top:18px;background:#1c1c1c;border-radius:26px;height:118px;display:flex;align-items:center;justify-content:space-between;padding:0 34px;flex:none}
+.cbar .lb{color:#f4f2ee;font-size:30px;font-weight:700;line-height:1.3;min-width:0}
+.cbar .lb small{display:block;color:#bdb6a6;font-size:20px;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:520px}
+.cbar .cd{background:#e0a91a;color:#1c1c1c;font-size:56px;font-weight:700;border-radius:18px;padding:2px 30px;letter-spacing:3px;direction:ltr;white-space:nowrap;flex:none}
+.cbar.l{background:#f1f0ec;justify-content:center} .cbar.l .lb{color:#1f6b3c}
+body.t1 .so .nm{font-size:29px} body.t1 .so .of{font-size:21px} body.t1 .so .ic{width:70px;height:70px}
+body.t2 .so .nm{font-size:25px} body.t2 .so .of{font-size:18px} body.t2 .card.so{padding:12px 18px}
+""" % ()
+
+
+def so_cell(p, span=False):
+    return ('<div class="card so%s"><div class="ic">%s</div><div class="info"><div class="nm">%s</div><div class="of">%s</div></div></div>'
+            % (" span2" if span else "", SO_TAG, NM(p.get("name")), E(p.get("offer"))))
+
+
+def offers_html(it, pg):
+    """🖼️ WP-1315: صفحةُ so1 — 4:5 مثل sd1. ٥ عروض فأكثر ⇒ عمودان والفرديُّ الأخيرُ يأخذ الصفّ كلّه · ٣–٤ ⇒ صفوفٌ عريضة."""
+    items = pg.get("items") or []
+    k = len(items)
+    if k <= 4:
+        cells = "".join(so_cell(p) for p in items)
+        grid = '<div class="grid so1c" style="grid-template-rows:repeat(%d,1fr)">%s</div>' % (max(k, 1), cells)
+    else:
+        rows = (k + 1) // 2
+        cells = "".join(so_cell(p, span=(k % 2 == 1 and i == k - 1)) for i, p in enumerate(items))
+        grid = '<div class="grid g2" style="grid-template-rows:repeat(%d,1fr)">%s</div>' % (max(rows, 1), cells)
+    if it.get("code"):
+        cond = ('<small>%s</small>' % E(it.get("cond"))) if it.get("cond") else '<small>انسخه عند الدفع</small>'
+        bar = '<div class="cbar"><div class="lb">%s%s</div><div class="cd">%s</div></div>' % (E(it.get("bar") or "كود الخصم"), cond, E(it.get("code")))
+    else:
+        bar = '<div class="cbar l"><div class="lb">%s</div></div>' % E(it.get("bar") or "ادخل من الرابط في التغريدة")
+    # المتجرُ سطر · والعرضُ المشترك سطرُه الذهبيّ — خطُّه يصغر بطول العرض فيبقى سطرًا واحدًا (وما فاض يمسكه INSPECT_JS ⇒ ما تنرفع)
+    g = str(it.get("gold") or "")
+    gfs = max(30, min(54, int(1000 / (max(len(g), 1) * 0.55))))
+    h1 = '<h1>%s</h1><div class="gl" style="font-size:%dpx">%s</div>' % (E(it.get("hl")), gfs, E(g))
+    return ('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>%s</style></head><body>'
+            '<div class="top"><div class="logo"><b>✓</b>العروض أول بأول</div><div class="pill">%s · <span>%s</span></div></div>'
+            '%s<div class="subt">%s</div>%s%s'
+            '<div class="foot"><div>%s</div><div dir="ltr">@awalbawal_sa</div></div>'
+            '</body></html>') % (CSS_SO + CSS_CELL + CSS_SO_TAIL, E(it.get("store")), E(it.get("pill")), h1, E(it.get("sub")), grid, bar, E(it.get("foot")))
+
+
+# CSS_CELL يُلحق بعد قالب الطبقة ويقلب البطاقةَ عموديّة (للصور) — هنا تُرجع صفًّا (رمزٌ + نصّ)
+CSS_SO_TAIL = """
+.card.so{flex-direction:row;align-items:center;gap:16px}
+.card.so .info{order:1;flex:1}
+"""
+
+
 def mx_trim(im, pad=0.03):
     """يقصّ الحوافَّ الفاضية (شفّافة أو بيضاء) حول الشعار — أيقونةُ ليفل شوز 225×225 شعارُها في وسطها الصغير. نقيّة."""
     from PIL import Image, ImageChops
@@ -855,13 +924,15 @@ def render_az(it, scale=2):
         pgw = b.new_page(viewport={"width": W, "height": H}, device_scale_factor=scale, user_agent=IMG_UA)   # 🖼️ WP-1210 (أ): لا «HeadlessChrome»
         guide = it.get("layout") in GD_CSS   # 📗 WP-1207: gd1 (علي إكسبريس) · gd2 (أمازون) — بطاقةُ الدليل نفسُها
         mx = it.get("layout") == "mx1"   # 🖼️ WP-1005: بطاقةُ المخلوطة — شعاراتٌ لا صورُ منتجات
+        so = it.get("layout") == "so1"   # 🖼️ WP-1315: متجرُ اليوم بعروضه — بلا صور
         if guide: prep_guide_imgs(it)   # 🖼️ WP-991: أنظفُ صورةٍ من معرض كلِّ موديل
         elif mx: prep_mx_logos(it)      # 🏷️ WP-1005: الشعاراتُ مقصوصةُ الحواف · الأيقوناتُ الصغيرة تُتخطّى
+        elif so: pass                   # 🖼️ WP-1315: so1 بلا صور ⇒ لا قصّ
         elif it.get("layout") not in ("cp1", "mx1"): prep_card_imgs(it)   # 🖼️ WP-1004: حوافُّ صور التجميعات مقصوصة
         for pg in it.get("pages") or []:
             path = os.path.join(HERE, "_azcard_%d.html" % pg["page"])
             # ➕ WP-995: بطاقةُ المرافق بقالبها (cp1)
-            html_ = mix_html(it, pg) if mx else (comp_html(it, pg) if it.get("layout") == "cp1" else (guide_html(it, pg) if guide else page_html(it, pg)))
+            html_ = mix_html(it, pg) if mx else (offers_html(it, pg) if so else (comp_html(it, pg) if it.get("layout") == "cp1" else (guide_html(it, pg) if guide else page_html(it, pg))))
             open(path, "w", encoding="utf-8").write(html_)
             pgw.goto("file://" + path, wait_until="networkidle", timeout=60000)
             pgw.wait_for_timeout(700)
@@ -873,7 +944,8 @@ def render_az(it, scale=2):
             broken = pgw.evaluate("[...document.images].filter(i=>!i.complete||!i.naturalWidth).length")
             pgw.evaluate(FIT_JS, FIT_MIN)
             lp = None
-            if not guide and it.get("layout") not in ("cp1", "mx1"):
+            if so: pass   # 🖼️ WP-1315: so1 بلا صور ⇒ لا «فوق أو جنب» ولا «صورة صغيرة»
+            elif not guide and it.get("layout") not in ("cp1", "mx1"):
                 lp = pgw.evaluate(LAYOUT_PICK_JS)
                 print("   📐 صفحة", pg["page"], "⇐ الصورة", "جنب" if lp["mode"] == "ph" else "فوق", ("· تضييق " + lp["t"]) if lp["t"] else "", "· مساحة المنتج: فوق", lp["pv"], "· جنب", lp["ph"], "· أصغر بطاقة", lp["min"])
             pgw.evaluate(CARDS_FIT_JS)

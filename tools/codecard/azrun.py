@@ -6,6 +6,7 @@
 #      📺 WP-969: ثمّ /api/aeguide/card/todo — دليلُ شراء علي إكسبريس (قبل 23:30 بنصف ساعة)
 #   ② ليست ببصمة اليوم ⇐ تُرسم كلُّ صفحة (azcard.py · كروم) ⇐ JPEG 2160×2700
 #   ③ POST /api/azbrands/card/upload ⇐ صفحةً صفحة (تُقبل ببصمة القائمة وحدها)
+#   📱 WP-1312: ثمّ /api/dayapp/card/todo — تصميمُ «تطبيق اليوم» (الاختيار 20:45 · النشر 22:00) بـPillow (dacard.py)
 #   🖼️ WP-973: قبل الرفع يُصغَّر العنوانُ حتى يدخل (أو سطرين) وتضيق البطاقاتُ درجةً إن طالت · وأيُّ عيبٍ باقٍ ⇐ لا رفع
 # ⚖️ لا ينشر شيئًا. التجميعةُ تأخذ التصميمَ إن اكتمل، وإلّا صورَ المنتجات كما كانت. السرّ TT_BOT_KEY نفسُه.
 import base64, os, sys, time
@@ -79,9 +80,40 @@ def one(route, todo, upload, icon, pre):
     return (up, fail)
 
 
+# 📱🖼️ WP-1312 (Q2061): تصميمُ «تطبيق اليوم» — بندٌ واحد (تطبيقُ الليلة) يُرسم بـPillow (dacard.py) لا بالكروم
+def one_da():
+    st, t = api("/api/dayapp/card/todo")
+    if st != 200 or not t.get("ok"):
+        say("⛔ dayapp/card/todo ردّ", st, t); return None
+    items = [x for x in (t.get("items") or []) if not x.get("fresh")]
+    if not items:
+        say("📱 لا تصميمَ تطبيقٍ مطلوب الآن:", t.get("why") or "مرسومٌ ببصمته"); return (0, 0)
+    try:
+        from dacard import render_da, fetch_icon   # 🧐 المراجع: عطلُه (لا raqm · خطّ ناقص) ما يطيّح باقي المصنع
+    except Exception as e:
+        say("⛔ dacard.py ما اشتغل:", repr(e)[:120]); return (0, 1)
+    up = fail = 0
+    for it in items:
+        icon = fetch_icon(it.get("icon"), say)
+        say(f"📱 {it.get('name')} · أيقونة: {'✅' if icon is not None else '— بالاسم'} · التصميم {t.get('layout')}")
+        jpg, over = render_da(it, icon)
+        if over:
+            for why in over: say("   🚫", why)
+            fail += 1; continue
+        if DRY:
+            os.makedirs("out", exist_ok=True); open(os.path.join("out", "da_1.jpg"), "wb").write(jpg)
+            say("   🖌️", f"{len(jpg)//1024}KB (جافّ)"); continue
+        st2, r = api_post("/api/dayapp/card/upload", {"sig": it["sig"], "jpg": base64.b64encode(jpg).decode()})
+        if st2 == 200 and r.get("ok"): up += 1; say("   ✅", f"{len(jpg)//1024}KB")
+        else: fail += 1; say("   ❌", st2, r.get("why") or r)
+    say(f"🧾 dayapp: رُفعت {up} · فشلت {fail}")
+    return (up, fail)
+
+
 def main():
     say(f"⏱️ {time.strftime('%Y-%m-%d %H:%M:%SZ', time.gmtime())} · {os.environ.get('GITHUB_EVENT_NAME', 'local')}")
     res = [one(*k) for k in KINDS]
+    res.append(one_da())   # 📱🖼️ WP-1312
     if all(r is None for r in res): sys.exit(1)
     if any(r and r[1] and not r[0] for r in res): sys.exit(1)
 
