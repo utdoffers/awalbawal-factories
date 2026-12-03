@@ -156,25 +156,35 @@ def pack(it):
     say("   ❌ 🧡", tag, st2, r.get("why") or r); return False
 
 def brands():
-    """🏷️ تصميمُ تجميعة ماركات ترينديول — مرّةً لليوم ببصمته. يعيد True إن لم يكن فيه فشل."""
+    """🏷️ تصميمُ تجميعة ماركات ترينديول — 12:00 ومساراتُ «الماركة الثانية» (WP-1330): كلُّ ما ما انرسم ببصمته. يعيد True إن لم يكن فيه فشل."""
+    ok = True
+    for _ in range(6):   # 🏷️ WP-1330: todo يرجع أوّلَ تصميمٍ ما انرسم — 12:00 ثمّ ② ③ ④ ⑤
+        r = brand_one()
+        if r is None: return ok
+        ok = ok and r
+        if r is False: return False
+    return ok
+
+def brand_one():
+    """تصميمٌ واحد ⇒ True رُسم · False فشل · None ما بقي شيء."""
     st, t = api("/api/tybrands/card/todo")
     if st != 200 or not t.get("ok"):
         say("⛔ tybrands/card/todo ردّ", st, t); return False
     it = t.get("item")
-    if not it: say("🏷️ تجميعة الماركات:", t.get("why") or "لا شيء اليوم"); return True
-    if t.get("fresh"): say("🏷️ تجميعة الماركات: مرسومةٌ ببصمة اليوم"); return True
+    if not it: say("🏷️ تجميعة الماركات:", t.get("why") or "لا شيء اليوم"); return None
+    if t.get("fresh"): say("🏷️ تجميعة الماركات: مرسومةٌ ببصمة اليوم"); return None
     try:
         from tbcard import render_tb
         jpg, broken = render_tb(it)
     except Exception as e:
         say("   ❌ رسمُ تصميم الماركات تعذّر:", repr(e)[:200]); return False
-    tag = f"{it.get('hl')} · {len(it.get('items') or [])} منتجات · صورٌ ما حمّلت {broken}"
+    tag = f"{it.get('key') or it.get('day')} · {it.get('hl')} · {len(it.get('items') or [])} منتجات · صورٌ ما حمّلت {broken}"
     if DRY:
-        os.makedirs("out", exist_ok=True); open(os.path.join("out", "tybrands.jpg"), "wb").write(jpg)
-        say("   🖌️", tag, f"{len(jpg)//1024}KB (جافّ)"); return True
+        os.makedirs("out", exist_ok=True); open(os.path.join("out", f"tybrands-{it.get('key') or 'main'}.jpg"), "wb").write(jpg)
+        say("   🖌️", tag, f"{len(jpg)//1024}KB (جافّ)"); return None
     res, st2, r = upload(lambda: api_post("/api/tybrands/card/upload", {"sig": it["sig"], "jpg": base64.b64encode(jpg).decode()}), "🏷️ الماركات")
     if res: say("   ✅ 🏷️", tag, f"{len(jpg)//1024}KB"); return True
-    if res is None: say("   🔁 🏷️", tag, st2, r.get("why") or r); return True   # 🔁 WP-1245: STALE تعيد الجولة
+    if res is None: say("   🔁 🏷️", tag, st2, r.get("why") or r); return None   # 🔁 WP-1245: STALE تعيد الجولة
     say("   ❌ 🏷️", tag, st2, r.get("why") or r); return False
 
 if __name__ == "__main__":
