@@ -13,6 +13,11 @@
 قواعدُه: لا يخترع سعرًا ولا خصمًا · كلُّ تخطٍّ يقول سببَه · ما لم يُفهم لا يُرسم · لا يكتب كودًا بيده.
 """
 import os, re, sys, json, base64, random, argparse, subprocess, datetime, urllib.request, urllib.error, tempfile, shutil
+try:   # 🔢 WP-1355: «لا عدد لما في المنشور» قبل أيِّ رسم — مرّةً لكلِّ المصانع (codecard/nocount.py · حارس check-nocount)
+    import nocount
+except ImportError:
+    import sys as _sys_nc, os as _os_nc; _sys_nc.path.insert(0, _os_nc.path.join(_os_nc.path.dirname(_os_nc.path.abspath(__file__)), "..", "codecard")); import nocount
+nocount.install()
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BASE = os.environ.get("OS_BASE", "https://os.awalbawal.com").rstrip("/")

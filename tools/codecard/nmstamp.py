@@ -7,6 +7,11 @@
 import io
 from PIL import Image, ImageDraw
 from render import txt, contain, flat, rounded_mask, WW, CH2, GOLD, LINE, to_jpeg
+try:   # 🔢 WP-1355: «لا عدد لما في المنشور» قبل أيِّ رسم — مرّةً لكلِّ المصانع (nocount.py · حارس check-nocount)
+    import nocount
+except ImportError:
+    import sys as _sys_nc, os as _os_nc; _sys_nc.path.insert(0, _os_nc.path.dirname(_os_nc.path.abspath(__file__))); import nocount
+nocount.install()
 
 W, H = 2160, 2700
 PANEL = (60, 60, 2100, 2240)          # إطارُ صورة المنتج

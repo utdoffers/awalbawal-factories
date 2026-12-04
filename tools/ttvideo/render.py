@@ -81,6 +81,11 @@ f = lambda p, s: ImageFont.truetype(p, s)
 # خطُّ العلامة عربيٌّ **بلا حروفٍ لاتينية**، واسمُ المتجر قد يكون «DKNY».
 # فالخطُّ يُختار بفحص التغطية الفعلية: أيُّهما يرسم كلَّ حرفٍ في النصّ.
 from fontTools.ttLib import TTFont as _TT
+try:   # 🔢 WP-1355: «لا عدد لما في المنشور» قبل أيِّ رسم — مرّةً لكلِّ المصانع (codecard/nocount.py · حارس check-nocount)
+    import nocount
+except ImportError:
+    import sys as _sys_nc, os as _os_nc; _sys_nc.path.insert(0, _os_nc.path.join(_os_nc.path.dirname(_os_nc.path.abspath(__file__)), "..", "codecard")); import nocount
+nocount.install()
 _CMAP = {}
 def _cov(path):
     if path not in _CMAP:
@@ -118,6 +123,7 @@ def ctr(d, y, s, fo, fill, a=1.0, rtl=True):
 
 
 def spaced(d, y, s, fo, fill, track, a=1.0):
+    s = nocount.strip_counts(s)[0]   # 🔢 WP-1355: يُرسم حرفًا حرفًا ⇒ الفحصُ على الكلمة كاملة قبل التقطيع
     ws = [d.textlength(c, font=fo) for c in s]
     x = (W - (sum(ws) + track * (len(s) - 1))) / 2
     top = d.textbbox((0, 0), s, font=fo)[1]

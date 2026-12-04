@@ -178,7 +178,7 @@ def brand_one():
         jpg, broken = render_tb(it)
     except Exception as e:
         say("   ❌ رسمُ تصميم الماركات تعذّر:", repr(e)[:200]); return False
-    tag = f"{it.get('key') or it.get('day')} · {it.get('hl')} · {len(it.get('items') or [])} منتجات · صورٌ ما حمّلت {broken}"
+    tag = f"{it.get('key') or it.get('day')} · {it.get('hl')} · {len(it.get('items') or [])} منتجات · صورٌ ما حمّلت {broken}"   # nocount: سجل — يُطبع في سجلّ المصنع بس (say) ولا يُرسم
     if DRY:
         os.makedirs("out", exist_ok=True); open(os.path.join("out", f"tybrands-{it.get('key') or 'main'}.jpg"), "wb").write(jpg)
         say("   🖌️", tag, f"{len(jpg)//1024}KB (جافّ)"); return None

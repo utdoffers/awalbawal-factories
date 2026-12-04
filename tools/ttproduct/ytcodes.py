@@ -8,6 +8,11 @@
 الأكوادُ لا تُكتب هنا: تأتي من الخادم (yt/state ⇐ جدار الأكواد)، والنصُّ يُحجز منه (yt/claim بالمفاتيح).
 """
 import os, io, re, sys, subprocess, importlib.util, urllib.request
+try:   # 🔢 WP-1355: «لا عدد لما في المنشور» قبل أيِّ رسم — مرّةً لكلِّ المصانع (codecard/nocount.py · حارس check-nocount)
+    import nocount
+except ImportError:
+    import sys as _sys_nc, os as _os_nc; _sys_nc.path.insert(0, _os_nc.path.join(_os_nc.path.dirname(_os_nc.path.abspath(__file__)), "..", "codecard")); import nocount
+nocount.install()
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SNAP_PATH = os.path.join(HERE, "..", "codecard", "snap.py")

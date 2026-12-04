@@ -17,6 +17,11 @@
   وأيُّ مقطعٍ ليس قريبًا من 9:16 (مثل 3:4) يُعرض كاملًا على خلفيّةٍ مغبّشة بدل قصّ جانبيه.
 """
 import os, re, sys, json, base64, argparse, subprocess, tempfile, urllib.request, urllib.error
+try:   # 🔢 WP-1355: «لا عدد لما في المنشور» قبل أيِّ رسم — مرّةً لكلِّ المصانع (codecard/nocount.py · حارس check-nocount)
+    import nocount
+except ImportError:
+    import sys as _sys_nc, os as _os_nc; _sys_nc.path.insert(0, _os_nc.path.join(_os_nc.path.dirname(_os_nc.path.abspath(__file__)), "..", "codecard")); import nocount
+nocount.install()
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONTS = os.path.join(HERE, "..", "ttproduct", "fonts")

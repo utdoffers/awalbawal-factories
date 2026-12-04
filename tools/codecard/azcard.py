@@ -4,6 +4,11 @@
 #   ⇐ JPEG بمقاس إكس 4:5 بالضبط (1080×1350 ×2 = 2160×2700 — قراره 5/11 «انتبه المره الثانيه لاتغلط في المقاس»)
 #   ⇐ /api/azbrands/card/upload (ببصمة القائمة المحسومة وحدها). لا رابطَ ولا سعرَ مكتوبٌ هنا: كلُّ ما يُرسم من الخادم.
 import html, re, io, os
+try:   # 🔢 WP-1355: «لا عدد لما في المنشور» قبل أيِّ رسم — مرّةً لكلِّ المصانع (nocount.py · حارس check-nocount)
+    import nocount
+except ImportError:
+    import sys as _sys_nc, os as _os_nc; _sys_nc.path.insert(0, _os_nc.path.dirname(_os_nc.path.abspath(__file__))); import nocount
+nocount.install()
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 F400 = "file://" + os.path.join(HERE, "fonts", "plexfull-400.ttf")
@@ -602,8 +607,9 @@ def mx_tile(t):
 def mix_html(it, pg):
     items = pg.get("items") or []
     sub = []
-    if it.get("n_code"): sub.append('<span><i style="background:#e3a521"></i>%s أكواد متحقَّقة اليوم</span>' % E(it.get("n_code")))
-    if it.get("n_link"): sub.append('<span><i style="background:#1f6b3c"></i>%s متاجر برابط مباشر</span>' % E(it.get("n_link")))
+    # 🔢 WP-1355 (Q1945 «لا عدد لما في المنشور»): كان «2 أكواد متحقَّقة اليوم · 3 متاجر برابط مباشر» — الدليلُ يبقى بلونه بلا عدد
+    if it.get("n_code"): sub.append('<span><i style="background:#e3a521"></i>أكواد متحقَّقة اليوم</span>')
+    if it.get("n_link"): sub.append('<span><i style="background:#1f6b3c"></i>متاجر برابط مباشر</span>')
     pgn = ('<span class="pg">(%d/%d)</span>' % (pg["page"], pg["of"])) if pg.get("of", 1) > 1 else ""
     return ('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>%s</style></head><body class="%s">'
             '<div class="top"><div class="brand"><b>✓</b>العروض أول بأول</div><div class="pill">%s · <span>%s</span></div></div>'

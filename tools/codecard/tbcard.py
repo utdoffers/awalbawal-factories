@@ -4,6 +4,11 @@
 #   بخطّ IBM Plex Sans Arabic من fonts/ ⇐ JPEG ⇐ /api/tybrands/card/upload (ببصمة اليوم وحدها).
 #   لا رابطَ ولا كودَ مكتوبٌ هنا: كلُّ ما يُرسم يأتي من الخادم (الكودُ والأسعارُ والصور).
 import html, io, os
+try:   # 🔢 WP-1355: «لا عدد لما في المنشور» قبل أيِّ رسم — مرّةً لكلِّ المصانع (nocount.py · حارس check-nocount)
+    import nocount
+except ImportError:
+    import sys as _sys_nc, os as _os_nc; _sys_nc.path.insert(0, _os_nc.path.dirname(_os_nc.path.abspath(__file__))); import nocount
+nocount.install()
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 F400 = "file://" + os.path.join(HERE, "fonts", "plexfull-400.ttf")

@@ -5,6 +5,11 @@
 #   ⇐ /api/tycamp/cards/upload (cid=pack · ببصمة اليوم وحدها). المقاسُ ثابت 1080×1350 ×2 (قراره 5/11: مقاسُ إكس 4:5 من أوّل مرّة).
 #   كلُّ ما يُرسم يأتي من الخادم (الماركة · المنتج · الأسعار · الكود · كم ماركة باقية). أرقامٌ إنجليزيّة (قراره 16/10).
 import base64, html, io, os, re
+try:   # 🔢 WP-1355: «لا عدد لما في المنشور» قبل أيِّ رسم — مرّةً لكلِّ المصانع (nocount.py · حارس check-nocount)
+    import nocount
+except ImportError:
+    import sys as _sys_nc, os as _os_nc; _sys_nc.path.insert(0, _os_nc.path.dirname(_os_nc.path.abspath(__file__))); import nocount
+nocount.install()
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 F400 = "file://" + os.path.join(HERE, "fonts", "plexfull-400.ttf")
@@ -106,7 +111,7 @@ def pack_html(it, pics):
                      % (hl, tag, E(p.get("off")), pics[i] if i < len(pics) else "", E(p.get("brand")), NM(p.get("title")),
                         E(num(p.get("now"))), E(num(p.get("was"))), code))
     more = int(it.get("more") or 0)
-    mtxt = "ماركة ثانية" if more == 1 else "%d ماركات ثانية" % more   # ✍️ WP-1055
+    mtxt = "ماركة ثانية" if more == 1 else "ماركات ثانية"   # ✍️ WP-1055 · 🔢 WP-1355: بلا عدد (Q1945) — كان «%d ماركات ثانية»
     bar = ('<span>➕ %s بأكوادها <b>في النص</b> ⬇️</span><span>الروابط في النص</span>' % mtxt) if more else '<span>الروابط والأكواد <b>في النص</b> ⬇️</span><span></span>'
     import re
     hl = re.sub(r"(\d+%)", r'<span dir="ltr">\1</span>', E(it.get("hl")))   # «78%» لا «%78» داخل العربي
