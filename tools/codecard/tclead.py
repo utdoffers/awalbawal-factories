@@ -123,7 +123,7 @@ def lead_html(it, pics):
     if it.get("upto"): chips.append('<div class="chip">%s</div>' % PCT("خصم يوصل %d%%" % int(it["upto"])))
     # 🔗 WP-1235: «20% زيادة» تنقرأ إنّ السعر يزيد ⇒ «خصم إضافي 20%»
     if it.get("code") and it.get("extra"): chips.append('<div class="chip o">%s</div>' % PCT("كود %s · خصم إضافي %d%%" % (E(it["code"]), int(it["extra"]))))
-    elif it.get("code"): chips.append('<div class="chip o">كود %s</div>' % E(it["code"]))
+    elif it.get("code"): chips.append('<div class="chip o">كود %s%s</div>' % (E(it["code"]), (" · " + E(it["note"])) if it.get("note") else ""))   # 💵 WP-1338: مبلغُ الكود الثابت
     cells = []
     for i, p in enumerate(it.get("items") or []):
         off = ('<div class="o">-%d%%</div>' % int(p["off"])) if p.get("off") else ""
@@ -158,6 +158,7 @@ def rest_html(it, pics=None):
         if r.get("upto") and r.get("extra"): b = "خصم يوصل <em>%d%%</em> + خصم إضافي %d%% بالكود" % (int(r["upto"]), int(r["extra"]))
         elif r.get("extra"): b = "خصم إضافي %d%% بالكود" % int(r["extra"])   # 🔗 WP-1235: كان «20% زيادة بالكود»
         elif r.get("upto"): b = "خصم يوصل <em>%d%%</em>" % int(r["upto"])
+        elif r.get("code") and r.get("note"): b = E(r["note"])   # 💵 WP-1338: كودٌ بمبلغٍ ثابت («20 ريال خصم على طلب 100»)
         else: b = "عروض اليوم"
         if r.get("until"): b += " · لين " + dm(r["until"])
         cd = ('<div class="cd%s">%s</div>' % (" hot" if r.get("hot") else "", E(r["code"]))) if r.get("code") else '<div class="cd no">الخصم في السلة</div>'
@@ -274,7 +275,8 @@ def grid_html(it, pics):
                          % (off, pics.get(i, ""), E(x.get("type")), E(num(x.get("now"))), E(x.get("name")), cd))
         else:
             up = ('<div class="up">%s</div>' % PCT("خصم يوصل <em>%d%%</em>" % int(x["upto"]))) if x.get("upto") else ""
-            ex = ('<div class="ex">%s</div>' % PCT("خصم إضافي %d%% بالكود" % int(x["extra"]))) if x.get("code") and x.get("extra") else ""
+            ex = ('<div class="ex">%s</div>' % PCT("خصم إضافي %d%% بالكود" % int(x["extra"]))) if x.get("code") and x.get("extra") else \
+                 ('<div class="ex">%s</div>' % E(x["note"])) if x.get("code") and x.get("note") else ""   # 💵 WP-1338: مبلغُ الكود الثابت
             cells.append('<div class="cat ctile"><div class="bn">%s</div>%s%s%s</div>' % (E(x.get("name")), up, cd, ex))
     more = int(it.get("more") or 0)
     lk = "الرابط في التغريدة" if int(it.get("links") or 0) == 1 else "الروابط في التغريدة"
