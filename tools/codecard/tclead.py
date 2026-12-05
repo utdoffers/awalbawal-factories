@@ -104,6 +104,7 @@ body{height:1350px;display:flex;flex-direction:column}
 .g3.fill .cat{height:auto;min-height:0}
 .g3.fill .ph{flex:1;height:auto;min-height:0}
 .g3.fill .ph img{max-height:100%;max-width:100%}
+.cat .ph img[data-p]{width:100%;height:100%;object-fit:contain}   /* 🖼️ WP-1367: الصورةُ تكبر حتى تملأ مكانها (max-* ما يكبّر الصورة الصغيرة) — بلا كلمة «لين» في الـCSS: test_wp1227 يقراها في الصفحة */
 .g3.fill .t,.g3.fill .p,.g3.fill .c{flex:none}
 .g3.fill .p{padding-bottom:16px}
 .g3.fill.n1{grid-template-columns:1fr}
@@ -133,8 +134,8 @@ def lead_html(it, pics):
     for i, p in enumerate(it.get("items") or []):
         off = ('<div class="o">-%d%%</div>' % int(p["off"])) if p.get("off") else ""
         cmp = ('<div class="c">%s</div>' % E(p["cmp"])) if p.get("cmp") else ""   # 🏷️ WP-1193 (D-446)
-        cells.append('<div class="cat">%s<div class="ph"><img src="%s"></div><div class="t">%s</div><div class="p">من<b>%s</b>ريال</div>%s</div>'
-                     % (off, pics[i] if i < len(pics) else "", E(p.get("type")), E(num(p.get("now"))), cmp))
+        cells.append('<div class="cat" data-card>%s<div class="ph"><img src="%s" data-p="%s"></div><div class="t">%s</div><div class="p">من<b>%s</b>ريال</div>%s</div>'
+                     % (off, pics[i] if i < len(pics) else "", E(p.get("type")), E(p.get("type")), E(num(p.get("now"))), cmp))   # 🖼️ WP-1367: data-p/data-card للقياس
     also = ""   # 🧩 WP-1290 (قوله 29/11 «٣ بعدين ٢»): خانة 5:00 بعرضين ⇒ الأقوى «ماركة اليوم» والثاني سطرٌ تحته (نفسُ التغريدة)
     a = it.get("also")
     if a and a.get("name"):
@@ -213,8 +214,11 @@ def _shoot(html_txt, name, scale=2, fill=False):
           cut: [...document.querySelectorAll('.cat')].filter(c => { const p = c.querySelector('.p'); return p && p.getBoundingClientRect().bottom > c.getBoundingClientRect().bottom + 1; }).length,
           gap: (() => { const els = [...document.body.children].filter(e => e.getBoundingClientRect().height > 0);
                         return Math.max(0, ...els.map((e, i) => (i + 1 < els.length ? els[i + 1].getBoundingClientRect().top : document.body.getBoundingClientRect().bottom) - e.getBoundingClientRect().bottom)); })() })""")
+        import tyimg
+        smalls = tyimg.small(pg.evaluate(tyimg.FILL_JS))   # 🖼️ WP-1367: كلُّ صورة منتج تملأ مكانها (صور صفوف القائمة ما تنقاس — أيقونةُ صفّ بقالبها)
         png = pg.screenshot(clip={"x": 0, "y": 0, "width": W, "height": H})
         b.close()
+    tyimg.note({"_tclead.html": "🖼️ ماركة اليوم", "_tcgrid.html": "🖼️ الشبكة"}.get(name, name), smalls)   # لا يمنع الرفع (Q2042)
     why = None
     if chk["foot"] > H: why = "الصفحةُ أطول من 1350 (%d)" % chk["foot"]
     elif chk["wide"]: why = "العنوانُ أعرض من الصفحة"
@@ -275,9 +279,9 @@ def grid_html(it, pics):
         cd = ('<div class="cd">%s</div>' % E(x["code"])) if x.get("code") else '<div class="cd no">الخصم في السلة</div>'
         if x.get("tile") == "product":
             off = ('<div class="o">-%d%%</div>' % int(x["off"])) if x.get("off") else ""
-            cells.append('<div class="cat">%s<div class="ph"><img src="%s"></div><div class="t">%s</div><div class="p"><b>%s</b>ريال</div>'
+            cells.append('<div class="cat" data-card>%s<div class="ph"><img src="%s" data-p="%s"></div><div class="t">%s</div><div class="p"><b>%s</b>ريال</div>'
                          '<div class="br"><span class="nmb">%s</span>%s</div></div>'
-                         % (off, pics.get(i, ""), E(x.get("type")), E(num(x.get("now"))), E(x.get("name")), cd))
+                         % (off, pics.get(i, ""), E(x.get("type")), E(x.get("type")), E(num(x.get("now"))), E(x.get("name")), cd))   # 🖼️ WP-1367
         else:
             up = ('<div class="up">%s</div>' % PCT("خصم يوصل <em>%d%%</em>" % int(x["upto"]))) if x.get("upto") else ""
             ex = ('<div class="ex">%s</div>' % PCT("خصم إضافي %d%% بالكود" % int(x["extra"]))) if x.get("code") and x.get("extra") else \

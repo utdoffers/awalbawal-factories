@@ -24,6 +24,8 @@ on:
       - "tools/codecard/tyrun.py"
       - "tools/codecard/tbcard.py"
       - "tools/codecard/tcpack.py"
+      - "tools/codecard/tclead.py"
+      - "tools/codecard/tyimg.py"   # 🖼️ WP-1367
   workflow_dispatch:
     inputs:
       dry:

@@ -37,28 +37,32 @@ body{background:#f3f2ef;font-family:Plex,sans-serif;color:#1c1c1c;padding:38px 4
 h1{font-weight:700;font-size:76px;line-height:1.15;margin-top:20px;white-space:nowrap} h1 em{color:#f27a1a;font-style:normal}
 .sub{font-size:25px;color:#666;margin-top:4px}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:24px}
-.card{background:#fff;border-radius:26px;padding:20px 22px 18px;position:relative;border:3px solid #fff;height:454px;display:flex;flex-direction:column}
+.card{background:#fff;border-radius:26px;padding:16px 22px 14px;position:relative;border:3px solid #fff;height:454px;display:flex;flex-direction:column}
 .card.hl{border-color:#f27a1a}
 .off{position:absolute;top:16px;left:16px;background:#e0302e;color:#fff;font-weight:700;font-size:26px;border-radius:30px;padding:4px 16px;direction:ltr}
 .tag{position:absolute;top:16px;right:16px;background:#fde3cc;color:#c4560a;font-weight:700;font-size:21px;border-radius:30px;padding:4px 14px}
-.pic{height:165px;flex-shrink:0;display:flex;justify-content:center;align-items:center;margin-top:34px}
-.pic img{max-height:165px;max-width:330px;object-fit:contain;border-radius:12px;mix-blend-mode:multiply}
-.brand{flex-shrink:0;line-height:1.3;font-weight:700;font-size:34px;margin-top:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.name{font-size:21px;line-height:1.5;flex-shrink:0;color:#777;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.price{flex-shrink:0;background:#f3f3f1;border-radius:16px;display:flex;justify-content:space-between;align-items:baseline;padding:6px 18px;margin-top:8px}
-.now{font-weight:700;font-size:44px;color:#1f9a3c} .now small{font-size:22px}
-.was{font-size:26px;color:#9a9a9a;text-decoration:line-through;font-weight:700}
-.code{flex-shrink:0;margin-top:auto;padding-top:10px;display:flex;justify-content:space-between;align-items:center;font-size:19px;color:#555}
-.code b{background:#f27a1a;color:#fff;border-radius:12px;padding:3px 14px;font-size:24px;letter-spacing:1px;direction:ltr}
-.code i{font-style:normal;background:#eaf6ed;color:#1f7a34;border-radius:12px;padding:3px 14px;font-weight:700}
+/* 🖼️ WP-1367 (D-646 · قوله 5/12 «١»): الصورةُ تاخذ كلَّ الطول الفاضي في بطاقتها (كانت 165 من 454 — قِيس 4/12 و5/12: المقلاة والسيارة صغيرة)
+   والشارتان فوقها في الزاويتين · وصورتُها مقصوصةٌ على المنتج (tyimg.trim) */
+.pic{flex:1 1 0;min-height:0;display:flex;justify-content:center;align-items:center;margin-top:12px}
+.pic img{width:100%%;height:100%%;object-fit:contain;border-radius:12px;mix-blend-mode:multiply}
+.brand{flex-shrink:0;line-height:1.25;font-weight:700;font-size:28px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.name{font-size:19px;line-height:1.4;flex-shrink:0;color:#777;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 🖼️ WP-1367: السعرُ والكودُ صفٌّ واحد (كانا صفّين ⇒ الصورة 162 من 454 = 36%% من البطاقة) — الكودُ مكتوبٌ «الكود X» (لا «كود» وحدها: «59 كود» يقراها حارسُ العدد عددًا فيشيل السعر) (قراره 4/11 «الاكواد مو مكتوب انها كود؟») */
+.price{flex-shrink:0;background:#f3f3f1;border-radius:16px;display:flex;align-items:center;gap:10px;padding:3px 14px;margin-top:4px;white-space:nowrap}
+.now{font-weight:700;font-size:38px;color:#1f9a3c} .now small{font-size:20px}
+.was{font-size:22px;color:#9a9a9a;text-decoration:line-through;font-weight:700}
+.code{margin-inline-start:auto;display:flex;align-items:center;font-size:19px;color:#555}
+.code b{background:#f27a1a;color:#fff;border-radius:12px;padding:3px 12px;font-size:21px;letter-spacing:.5px}
+.code b span{direction:ltr;unicode-bidi:isolate}
+.code i{font-style:normal;background:#eaf6ed;color:#1f7a34;border-radius:12px;padding:3px 12px;font-weight:700}
 .bar{background:#1c1c1c;color:#fff;border-radius:26px;margin-top:22px;padding:18px 30px;display:flex;justify-content:space-between;align-items:center;font-size:24px;font-weight:700}
 .bar b{color:#f27a1a}
 .foot{display:flex;justify-content:space-between;color:#8a8a8a;font-size:19px;margin-top:12px}
 /* 🖼️ WP-1055: منتجان ⇒ صفٌّ واحد بطاقاته بطول الشبكة كلها (13/11: نصُّ الصورة فاضي تحت) · ثلاثة ⇒ الأقوى بعرض الصفّ */
-.n2 .card{height:930px} .n2 .pic{height:560px;margin-top:56px} .n2 .pic img{max-height:560px;max-width:440px}
+.n2 .card{height:930px} .n2 .pic{margin-top:56px}   /* 🖼️ WP-1367: الطولُ من flex — بلا سقف 560/440 */
 .n2 .brand{font-size:42px;margin-top:22px} .n2 .name{font-size:25px;white-space:normal;max-height:76px}
-.n2 .price{padding:10px 18px;margin-top:14px} .n2 .now{font-size:54px} .n2 .was{font-size:30px}
-.n3 .card.wide{grid-column:1 / span 2} .n3 .card.wide .pic img{max-width:640px}
+.n2 .price{padding:10px 18px;margin-top:14px} .n2 .now{font-size:54px} .n2 .was{font-size:30px} .n2 .code b{font-size:26px}
+.n3 .card.wide{grid-column:1 / span 2}
 """ % (F400, F700)
 
 
@@ -77,18 +81,9 @@ def day_ar(d):
 
 
 def img_uri(im):
-    """PIL ⇒ data URI بعد قصّ الحواف الفاضية (لون الزاوية) — صورُ ترينديول فيها بياضٌ كثير (نايكي 6/11 صغيرة في الوسط)."""
-    if im is None: return ""
-    from PIL import Image, ImageChops
-    im = im.convert("RGB")
-    bg = Image.new("RGB", im.size, im.getpixel((2, 2)))
-    bb = ImageChops.difference(im, bg).convert("L").point(lambda p: 255 if p > 18 else 0).getbbox()
-    if bb:
-        pad = 20
-        im = im.crop((max(0, bb[0] - pad), max(0, bb[1] - pad), min(im.width, bb[2] + pad), min(im.height, bb[3] + pad)))
-    im.thumbnail((700, 700))
-    buf = io.BytesIO(); im.save(buf, "JPEG", quality=88)
-    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
+    """PIL ⇒ data URI مقصوصةً على المنتج — 🖼️ WP-1367: المرجعُ الواحد tyimg (كان قصًّا بلون الزاوية يخلّي الحوافّ والنصّ ⇒ صورٌ صغيرة)."""
+    import tyimg
+    return tyimg.uri(im)
 
 
 def pack_html(it, pics):
@@ -103,12 +98,11 @@ def pack_html(it, pics):
     for i, p in enumerate(items):
         hl = (" hl" if i == best else "") + (" wide" if lay == "n3" and i == 0 else "")
         tag = '<div class="tag">الأقوى خصم</div>' if i == best else ""
-        code = ('<span>🎟️ وبالكود ينزل أكثر</span><b>%s</b>' % E(p.get("code"))) if p.get("code") else '<span></span><i>🛒 الخصم يطلع في السلة</i>'
-        cells.append('<div class="card%s">%s<div class="off">-%s%%</div><div class="pic"><img src="%s"></div>'
+        code = ('<b>الكود <span>%s</span></b>' % E(p.get("code"))) if p.get("code") else '<i>🛒 الخصم في السلة</i>'   # 🖼️ WP-1367: في صفّ السعر
+        cells.append('<div class="card%s" data-card>%s<div class="off">-%s%%</div><div class="pic"><img src="%s" data-p="%s"></div>'
                      '<div class="brand">%s</div><div class="name">%s</div>'
-                     '<div class="price"><span class="now">%s<small> ريال</small></span><span class="was">%s</span></div>'
-                     '<div class="code">%s</div></div>'
-                     % (hl, tag, E(p.get("off")), pics[i] if i < len(pics) else "", E(p.get("brand")), NM(p.get("title")),
+                     '<div class="price"><span class="now">%s<small> ريال</small></span><span class="was">%s</span><span class="code">%s</span></div></div>'
+                     % (hl, tag, E(p.get("off")), pics[i] if i < len(pics) else "", E(p.get("brand")), E(p.get("brand")), NM(p.get("title")),
                         E(num(p.get("now"))), E(num(p.get("was"))), code))
     more = int(it.get("more") or 0)
     mtxt = "ماركة ثانية" if more == 1 else "ماركات ثانية"   # ✍️ WP-1055 · 🔢 WP-1355: بلا عدد (Q1945) — كان «%d ماركات ثانية»
@@ -152,6 +146,8 @@ def render_pack(it, fetch, scale=2):
           const name = [...document.querySelectorAll('.brand,.name')].filter(e => e.scrollWidth > e.clientWidth + 2).length;   // ✂️ WP-1226
           return {foot, wide, cut, broken, name};
         }""")
+        import tyimg
+        smalls = tyimg.small(pg.evaluate(tyimg.FILL_JS))   # 🖼️ WP-1367: كلُّ صورة منتج تملأ مكانها
         png = pg.screenshot(clip={"x": 0, "y": 0, "width": W, "height": H})
         b.close()
     why = None
@@ -160,6 +156,7 @@ def render_pack(it, fetch, scale=2):
     elif chk["cut"]: why = "%d بطاقة كودها طالع برّا" % chk["cut"]
     elif chk["broken"]: why = "%d صورة ما انرسمت" % chk["broken"]
     elif chk.get("name"): why = "%d اسم مقصوص بنقاط في سطره" % chk["name"]   # ✂️ WP-1226: لا رفع لاسمٍ بـ«…»
+    tyimg.note("🧡 التجميعة", smalls)   # 🖼️ WP-1367: الصورةُ الصغيرة تنكتب وتنبلّغ — ما توقف المنشور (Q2042 «مابي شي يطيح»)
     im = Image.open(io.BytesIO(png)).convert("RGB")
     if im.size != (W * scale, H * scale): why = why or "المقاس %dx%d لا %dx%d" % (im.size[0], im.size[1], W * scale, H * scale)
     for q in (86, 80, 72, 64):

@@ -77,6 +77,12 @@ def main():
             say(f"🔁 البصمةُ تغيّرت أثناء رسم {' · '.join(STALE)} — أسحب من جديد وأرسم بعد {w} ث (جولة {rnd + 1}/{ROUNDS})")
             time.sleep(w)
     say(f"🧾 رُسمت ورُفعت {up} · فشلت {fail}")
+    try:   # 🖼️ WP-1367: صورُ المنتجات اللي ما ملأت مكانها بعد القصّ — تنكتب ولا توقف المنشور (Q2042 «مابي شي يطيح»)
+        import tyimg
+        if tyimg.SMALL: say("🖼️ صور صغيرة بعد القياس:\n   " + "\n   ".join(tyimg.SMALL))
+        else: say("🖼️ كلُّ صور المنتجات تملأ مكانها")
+    except Exception as e:
+        say("   ⚠️ ملخّص الصور:", repr(e)[:120])
     if STALE:
         say(f"⚠️ البصمةُ ما ثبتت بعد {ROUNDS} جولات ({' · '.join(STALE)}) — أطلع «فشل» عشان إعادةُ النداء ترجّعها"); sys.exit(1)
     if (fail and not up) or not pk_ok or not th_ok or not td_ok: sys.exit(1)
@@ -175,15 +181,20 @@ def brand_one():
     if t.get("fresh"): say("🏷️ تجميعة الماركات: مرسومةٌ ببصمة اليوم"); return None
     try:
         from tbcard import render_tb
-        jpg, broken = render_tb(it)
+        jpgs, broken, why = render_tb(it, fetch_img)   # 🖼️ WP-1367: صفحاتٌ 4:5 · صورُها مقصوصة على المنتج (tyimg)
     except Exception as e:
         say("   ❌ رسمُ تصميم الماركات تعذّر:", repr(e)[:200]); return False
+    if why or not jpgs:
+        say("   🚫 🏷️", it.get("key") or it.get("day"), "·", why or "ما انرسمت صفحة"); return False   # لا رفع ⇒ تنزل بصور منتجاتها (tbJobImages)
+    jpg = jpgs[0]
     tag = f"{it.get('key') or it.get('day')} · {it.get('hl')} · {len(it.get('items') or [])} منتجات · صورٌ ما حمّلت {broken}"   # nocount: سجل — يُطبع في سجلّ المصنع بس (say) ولا يُرسم
     if DRY:
-        os.makedirs("out", exist_ok=True); open(os.path.join("out", f"tybrands-{it.get('key') or 'main'}.jpg"), "wb").write(jpg)
-        say("   🖌️", tag, f"{len(jpg)//1024}KB (جافّ)"); return None
-    res, st2, r = upload(lambda: api_post("/api/tybrands/card/upload", {"sig": it["sig"], "jpg": base64.b64encode(jpg).decode()}), "🏷️ الماركات")
-    if res: say("   ✅ 🏷️", tag, f"{len(jpg)//1024}KB"); return True
+        os.makedirs("out", exist_ok=True)
+        for n, j in enumerate(jpgs, 1): open(os.path.join("out", f"tybrands-{it.get('key') or 'main'}-p{n}.jpg"), "wb").write(j)
+        say("   🖌️", tag, f"{len(jpgs)} صفحة (جافّ)"); return None
+    res, st2, r = upload(lambda: api_post("/api/tybrands/card/upload", {"sig": it["sig"], "jpg": base64.b64encode(jpg).decode(),
+                                                                         "more": [base64.b64encode(j).decode() for j in jpgs[1:]]}), "🏷️ الماركات")
+    if res: say("   ✅ 🏷️", tag, f"{len(jpgs)} صفحة · {sum(len(j) for j in jpgs)//1024}KB"); return True
     if res is None: say("   🔁 🏷️", tag, st2, r.get("why") or r); return None   # 🔁 WP-1245: STALE تعيد الجولة
     say("   ❌ 🏷️", tag, st2, r.get("why") or r); return False
 
