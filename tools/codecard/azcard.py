@@ -509,10 +509,15 @@ def page_html(it, pg):
 #   بعد التصوّر الذي أرسله Claude 8/11 (حفاضات بيبي جوي + مناديلها · مكواة براون + طاولة كي) وقوله «اعتمد وابني».
 #   ألوانُ قالب ab1 نفسُها وخطُّه · لا رابطَ ولا سعرَ يُكتب هنا: كلُّه من الخادم (lib/companion.js · cpCardItem).
 CSS_CP = CSS + """
-.cp-main{margin-top:28px;padding:30px 34px;flex:1.35;gap:22px}
-.cp-main .pic{width:400px}.cp-main .pic img{max-width:400px;max-height:430px}
-.cp-comp{padding:22px 30px;flex:.8;gap:22px}
-.cp-comp .pic{width:250px}.cp-comp .pic img{max-width:250px;max-height:260px}
+/* 🖼️ WP-1363 (قوله 5/12 «ليش دايم الصور صغيره» ثمّ «١ و٢»): كان مكانُ الصورة 400 من 1000 والصورةُ ما تكبر فوق حجمها (max-*)
+   وحوافُّها البيضاء ما تنقص ⇒ قِيس 3–5/12: 13 من 13 بطاقة مرافق منتجُها صغير. الآن: نصفُ البطاقة تقريبًا وطولُها كلّه،
+   والصورةُ (مقصوصةُ الحواف · prep_card_imgs) تملأ مكانَها (contain) — وحارسُ «صورة صغيرة» يقيسها مثل التجميعات. */
+.cp-main{margin-top:28px;padding:24px 30px;flex:1.35;gap:26px;min-height:0}
+.cp-comp{padding:20px 28px;flex:.8;gap:24px;min-height:0}
+.cp .pic{align-self:stretch;min-height:0}
+.cp-main .pic{width:48%}.cp-comp .pic{width:40%}
+.cp .pic img{width:100%;height:100%;max-width:none;max-height:none;object-fit:contain}
+.cp .nm{line-height:56px} .cp-comp .nm{line-height:48px}   /* 🔡 WP-1363: بسطر 1.45 الاسمُ يفيض بكسلًا (105 على 104) ⇒ CARDS_FIT_JS يصغّر خطّ البطاقة كلّها لـ22 — قِيس 5/12 */
 .card.cp-main,.card.cp-comp{display:flex}
 .cp .info{justify-content:center}
 .cp .tag{align-self:flex-start;background:#fdf3d6;color:#a07c11;font-weight:700;font-size:21px;border-radius:12px;padding:4px 14px;margin-bottom:14px}
@@ -528,12 +533,16 @@ CSS_CP = CSS + """
 """
 
 
+CP_TPLS = {"cp1-wp1363"}   # 🖼️ WP-1363: نسخُ قالب المرافق اللي يرسمها هذا المصنع — azrun يرجّعها للخادم فيعرف إنّ البطاقة بالقالب الجديد (المراجع: الخادمُ ما يختمها من نفسه)
+
+
 def cp_cell(p, cls, tag=""):
     img = ('<img src="%s">' % E(p["img"])) if p.get("img") else ""
     was = ('<span class="was">%s</span><span class="off" dir="ltr">-%s%%</span>' % (E(p.get("was")), E(p.get("pct")))) if p.get("was") not in (None, "") else ""
-    return ('<div class="card %s"><div class="pic">%s</div><div class="info">%s<div class="nm">%s</div>'
+    pf = (' data-pf="%.3f"' % float(p["pf"])) if p.get("pf") is not None else ""   # 🖼️ WP-1363: امتلاءُ المنتج داخل صورته (حارسُ PIC_FILL_JS)
+    return ('<div class="card %s"%s><div class="pic">%s</div><div class="info">%s<div class="nm">%s</div>'
             '<div class="pr"><span class="now">%s</span><span class="cur">ريال</span>%s</div></div></div>'
-            % (cls, img, ('<div class="tag">%s</div>' % E(tag)) if tag else "", NM(p.get("name")), E(p.get("price")), was))
+            % (cls, pf, img, ('<div class="tag">%s</div>' % E(tag)) if tag else "", NM(p.get("name")), E(p.get("price")), was))
 
 
 def comp_html(it, pg):
@@ -959,7 +968,7 @@ def render_az(it, scale=2):
         if guide: prep_guide_imgs(it)   # 🖼️ WP-991: أنظفُ صورةٍ من معرض كلِّ موديل
         elif mx: prep_mx_logos(it)      # 🏷️ WP-1005: الشعاراتُ مقصوصةُ الحواف · الأيقوناتُ الصغيرة تُتخطّى
         elif so: prep_offer_imgs(it)    # 🖼️ WP-1315: فحصُ الكتابة (لا بنرات) ثمّ قصُّ الصبح نفسُه
-        elif it.get("layout") not in ("cp1", "mx1"): prep_card_imgs(it)   # 🖼️ WP-1004: حوافُّ صور التجميعات مقصوصة
+        else: prep_card_imgs(it)   # 🖼️ WP-1004: حوافُّ صور التجميعات مقصوصة · 🖼️ WP-1363: والمرافقُ (cp1) معها — كانت مستثناة فنزلت صورُها صغيرة
         for pg in it.get("pages") or []:
             path = os.path.join(HERE, "_azcard_%d.html" % pg["page"])
             # ➕ WP-995: بطاقةُ المرافق بقالبها (cp1)
@@ -984,7 +993,7 @@ def render_az(it, scale=2):
             over = pgw.evaluate(INSPECT_JS, H)
             # 🖼️ WP-1004: حارسُ «صورة صغيرة» ⇒ عيبٌ يوقف الصفحة · 🖼️ WP-1015: يُقاس بعد التضييق (ما يراه القارئ) وبالمساحة **والامتلاء** معًا
             small = []   # 🖼️ WP-1208: أرقامُ البطاقات (بترتيب منتجات الصفحة) اللي منتجُها صغيرٌ فعلًا — الخادمُ يبدّلها
-            if lp:
+            if lp or it.get("layout") == "cp1":   # 🖼️ WP-1363: بطاقةُ المرافق يحرسها «صورة صغيرة» كالتجميعات (كانت بلا حارس)
                 for x in pic_small(pgw.evaluate(PIC_FILL_JS)):
                     over = list(over) + [x["why"]]; small.append(x["i"])
             # 🖼️ WP-1210 (ب): صورةٌ ما نزلت ⇒ عيبٌ يوقف الصفحة ورقمُ بطاقتها مع «الصغيرة» (الخادمُ يبدّلها بنفس الباب)

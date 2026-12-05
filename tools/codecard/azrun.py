@@ -35,7 +35,7 @@ KINDS = [("azbrands", lambda: api("/api/azbrands/card/todo"), lambda b: api_post
 #   فتنزل الصفحاتُ السليمة تصميمًا والممنوعةُ بصور منتجاتها، ويرنّ الجرس «card_short». المرافقُ والمخلوطةُ لهما أبوابٌ غيرُها.
 #   🖼️ WP-1208: ومع البلاغ أرقامُ بطاقات المنتجات الصغيرة فعلًا (`small`) ⇒ الخادمُ يطلّعها من القائمة ويدخل بديلُها ويُنادى المصنعُ من جديد.
 #   🖼️ WP-1210: وبطاقةُ المخلوطة/متجر اليوم (mixcard) تبلّغ كذلك بخانتها — صورةٌ ما نزلت ⇒ منتجُها يطلع ويدخل بديلُه من منتجات المتجر نفسِه.
-BLOCK_REPORT = {"azbrands", "azgrocery", "aebrands", "aeguide", "azguide", "mixcard"}
+BLOCK_REPORT = {"azbrands", "azgrocery", "aebrands", "aeguide", "azguide", "mixcard", "companion"}   # 🖼️ WP-1363: والمرافقُ — ممنوعةٌ تنحفظ بسببها وما تنطلب كلَّ دورة
 
 
 def one(route, todo, upload, icon, pre):
@@ -72,7 +72,9 @@ def one(route, todo, upload, icon, pre):
             say("   🖌️", tag, "(جافّ)"); continue
         # 🖼️ WP-1005: بطاقةُ المخلوطة ترفع خانتَها (am · pm) — والبقيّةُ كما كانت حرفًا
         # 🧽 WP-1234: موديلاتُ الدليل اللي ما لقت صورةً بلا كتابة تُبلَّغ مع الرفع (الخادمُ يكتبها ملاحظةً والجرسُ يرن وقت النشر)
+        from azcard import CP_TPLS   # 🖼️ WP-1363: نسخةُ قالب المرافق — بس لو هذا المصنعُ يرسمها فعلًا
         st2, r = upload({"sig": it["sig"], "page": page, "jpg": base64.b64encode(jpg).decode(), **({"slot": it["slot"]} if it.get("slot") else {}),
+                         **({"tpl": it["tpl"]} if it.get("tpl") in CP_TPLS else {}),
                          **({"dirty": it["_dirty"]} if it.get("_dirty") else {})})
         if st2 == 200 and r.get("ok"): up += 1; say("   ✅", tag)
         else: fail += 1; say("   ❌", tag, st2, r.get("why") or r)
