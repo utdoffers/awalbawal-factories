@@ -50,7 +50,7 @@ def one(route, todo, upload, icon, pre):
     if not todo_items:
         say(f"{icon} تصميمُ اليوم مرسومٌ ببصمته", items[0].get("sig")); return (0, 0)
     from azcard import render_az
-    up = fail = 0
+    up = fail = held = 0
     for it in todo_items:
       say(f"{icon} {it.get('hl')} · {sum(len(p['items']) for p in it['pages'])} منتجات · {len(it['pages'])} صفحة · التصميم {t.get('layout')}")
       for page, jpg, broken, over, small in render_az(it):
@@ -60,11 +60,16 @@ def one(route, todo, upload, icon, pre):
         if over:
             for why in over: say("   🚫", tag, "·", why)
             if not DRY:
-                fail += 1
+                # 🖼️📱 WP-1380 (قوله «١ بشكل جذري» 6/12): صفحةٌ انمنعت **ووصل بلاغُها** = الخادمُ عرف وتصرّف (بديل · الاحتياط · جرس card_short — Q1290)
+                #   ⇒ ما تنحسب «فشل» يطيّح التشغيلة (كانت: 3 إيميلات حمرا 5/12 و3 في 6/12 والمصنعُ سليم). البلاغُ ما وصل أو بابٌ بلا بلاغ ⇒ فشلٌ كما كان.
+                reached = False
                 if route in BLOCK_REPORT:
                     st3, r3 = upload({"sig": it["sig"], "page": page, "blocked": " · ".join(over)[:300], **({"small": small} if small else {}), **({"slot": it["slot"]} if it.get("slot") else {})})
-                    say("   📮 بلّغ الخادم إن الصفحة انمنعت:", "وصل" if st3 == 200 and r3.get("ok") else (st3, r3.get("why") or r3))
+                    reached = st3 == 200 and bool(r3.get("ok"))
+                    say("   📮 بلّغ الخادم إن الصفحة انمنعت:", "وصل" if reached else (st3, r3.get("why") or r3))
                     if r3.get("swap"): say("   🔁 الخادم:", r3["swap"])
+                if reached: held += 1
+                else: fail += 1
                 continue
         if DRY:
             os.makedirs("out", exist_ok=True)
@@ -78,7 +83,7 @@ def one(route, todo, upload, icon, pre):
                          **({"dirty": it["_dirty"]} if it.get("_dirty") else {})})
         if st2 == 200 and r.get("ok"): up += 1; say("   ✅", tag)
         else: fail += 1; say("   ❌", tag, st2, r.get("why") or r)
-    say(f"🧾 {route}: رُفعت {up} · فشلت {fail}")
+    say(f"🧾 {route}: رُفعت {up} · فشلت {fail}" + (f" · انمنعت وانبلّغ عنها {held}" if held else ""))
     return (up, fail)
 
 
