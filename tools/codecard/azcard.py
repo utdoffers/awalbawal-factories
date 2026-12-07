@@ -435,12 +435,12 @@ def prep_guide_imgs(it, get=_img_get, say=print):
                 if mc is not None and (best is None or mk > best[1]): best = (mc, mk, k)
                 if best and best[1] >= DEV_KEEP: break
             if best and best[1] >= DEV_KEEP:
-                p["img"] = _uri(best[0])
+                p["img"] = _uri(best[0]); p["_kept"] = best[1]   # 🖼️ WP-1410: نسبةُ الجهاز للفحص البدري
                 say("   🧽", nm, "⇐ صورة", best[2], "بلا كتابة · بقي من الجهاز %d%%" % round(best[1] * 100))
                 continue
             # 🖼️ WP-1400: ما فيه صورةٌ كاملة بلا كتابة ⇒ يُبلَّغ بترتيبه والخادمُ يشيل الموديل (الدليلُ ما ينزل بصورةٍ ناقصة)
             if best and best[1] >= DEV_FLOOR and not noocr:
-                p["img"] = _uri(best[0]); dirty.append("%s (بقي %d%% من الجهاز)" % (nm, round(best[1] * 100))); dirty_at.append(idx)
+                p["img"] = _uri(best[0]); p["_kept"] = best[1]; dirty.append("%s (بقي %d%% من الجهاز)" % (nm, round(best[1] * 100))); dirty_at.append(idx)
                 say("   ⚠️", nm, "⇐ أحسنُ صورة بقي منها %d%% من الجهاز — تحت %d%% والخادمُ يشيله" % (round(best[1] * 100), round(DEV_KEEP * 100)))
                 continue
             if first is not None: p["img"] = _uri(first)
@@ -451,6 +451,28 @@ def prep_guide_imgs(it, get=_img_get, say=print):
     it["_dirty"] = dirty
     it["_dirty_at"] = dirty_at
     return dirty
+
+
+def check_guide_pics(items, get=_img_get, say=print):
+    """🖼️🛟 WP-1410 (قوله 2026-12-08 «١ ابنه جذري»): فحصُ صور مرشّحي دليل علي إكسبريس **بدري** — قبل الحسم بساعات، بلا رسم.
+    قِيس 7/12: الشواحن انحسمت بـ4 والحدّ 4 وثلاث صور بقي منها 77/81/73% ⇒ عرفنا بعد التصميم 23:01 والدليلُ ما نزل.
+    نفسُ القارئ ونفسُ المعيار (DEV_KEEP) ونفسُ الترتيب (صور Claude ثمّ معرض الصفحة) اللي يمشي عليه التصميم — فالحكمُ البدري = حكمُ التصميم.
+    ⇒ [{pid, ok, kept, why}] — ok=None لما القارئ ما اشتغل أو ما نزلت ولا صورة (الخادمُ ما يشيل موديلًا بلا فحص)."""
+    work = [dict(x) for x in (items or [])]
+    it = {"pages": [{"items": work}]}
+    prep_guide_imgs(it, get=get, say=say)
+    dirty_at = set(it.get("_dirty_at") or [])
+    noocr = any("القارئ ما اشتغل" in str(d) for d in (it.get("_dirty") or []))
+    out = []
+    for i, p in enumerate(work):
+        kept = p.get("_kept")
+        if noocr: out.append({"pid": str(p.get("pid")), "ok": None, "kept": None, "why": "القارئ ما اشتغل"}); continue
+        if i in dirty_at:
+            out.append({"pid": str(p.get("pid")), "ok": False, "kept": round(kept, 3) if kept is not None else None,
+                        "why": ("بقي %d%% من الجهاز" % round(kept * 100)) if kept is not None else "ما لقيت قصًّا بلا كتابة يحفظ الجهاز"}); continue
+        if kept is not None: out.append({"pid": str(p.get("pid")), "ok": True, "kept": round(kept, 3), "why": None}); continue
+        out.append({"pid": str(p.get("pid")), "ok": None, "kept": None, "why": "بلا صور للفحص"})
+    return out
 
 
 

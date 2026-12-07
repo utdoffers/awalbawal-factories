@@ -118,10 +118,31 @@ def one_da():
     return (up, fail)
 
 
+# 🖼️🛟 WP-1410 (قوله 2026-12-08 «١ ابنه جذري»): فحصُ صور مرشّحي دليل علي إكسبريس **بدري** (بعد قراءة التابلت ~20:10) — بلا رسم.
+#   الخادمُ يشيل اللي صورتُه ناقصة ويعوّضه من نتائج البحث، أو ينقل للفئة اللي بعدها نفس الليلة — بدل ما نعرف بعد التصميم 23:01.
+def one_pics():
+    st, t = api("/api/aeguide/pics/todo")
+    if st != 200 or not t.get("ok"):
+        say("⛔ aeguide/pics/todo ردّ", st, t); return None
+    items = t.get("items") or []
+    if not items:
+        say("🔎 لا فحصَ صورٍ بدري مطلوب الآن:", t.get("why") or "—"); return (0, 0)
+    from azcard import check_guide_pics
+    say(f"🔎 فحصُ صور الدليل البدري · {len(items)} موديل · البصمة {t.get('sig')}")
+    res = check_guide_pics(items, say=say)
+    for r in res: say("   ", "✅" if r["ok"] else ("⚠️" if r["ok"] is False else "❔"), r["pid"], "·", r.get("why") or ("بقي %d%%" % round((r.get("kept") or 0) * 100)))
+    if DRY: say("   (جافّ — ما رفعت)"); return (0, 0)
+    st2, r2 = api_post("/api/aeguide/pics/upload", {"sig": t.get("sig"), "res": res})
+    if st2 == 200 and r2.get("ok"): say("🧾 فحصُ الصور البدري: وصل الخادم", r2.get("n")); return (1, 0)
+    say("❌ فحصُ الصور البدري ما وصل:", st2, r2.get("why") or r2); return (0, 1)
+
+
 def main():
     say(f"⏱️ {time.strftime('%Y-%m-%d %H:%M:%SZ', time.gmtime())} · {os.environ.get('GITHUB_EVENT_NAME', 'local')}")
     res = [one(*k) for k in KINDS]
     res.append(one_da())   # 📱🖼️ WP-1312
+    try: res.append(one_pics())   # 🖼️🛟 WP-1410 — عطلُه ما يطيّح باقي المصنع
+    except Exception as e: say("⛔ فحصُ الصور البدري تعثّر:", repr(e)[:160]); res.append((0, 1))
     if all(r is None for r in res): sys.exit(1)
     if any(r and r[1] and not r[0] for r in res): sys.exit(1)
 
