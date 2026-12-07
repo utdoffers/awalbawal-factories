@@ -80,7 +80,8 @@ def one(route, todo, upload, icon, pre):
         from azcard import CP_TPLS   # 🖼️ WP-1363: نسخةُ قالب المرافق — بس لو هذا المصنعُ يرسمها فعلًا
         st2, r = upload({"sig": it["sig"], "page": page, "jpg": base64.b64encode(jpg).decode(), **({"slot": it["slot"]} if it.get("slot") else {}),
                          **({"tpl": it["tpl"]} if it.get("tpl") in CP_TPLS else {}),
-                         **({"dirty": it["_dirty"]} if it.get("_dirty") else {})})
+                         **({"dirty": it["_dirty"]} if it.get("_dirty") else {}),
+                         **({"dirty_at": it["_dirty_at"]} if it.get("_dirty_at") else {})})   # 🖼️ WP-1400: ترتيبُ الموديل الناقص
         if st2 == 200 and r.get("ok"): up += 1; say("   ✅", tag)
         else: fail += 1; say("   ❌", tag, st2, r.get("why") or r)
     say(f"🧾 {route}: رُفعت {up} · فشلت {fail}" + (f" · انمنعت وانبلّغ عنها {held}" if held else ""))

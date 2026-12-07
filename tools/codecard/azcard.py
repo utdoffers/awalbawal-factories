@@ -284,7 +284,10 @@ def _uri(im):
 #   القصُّ يبدأ واسعًا حول مربّع الجهاز وينكمش بعيدًا عن كلِّ كتابة (ماركتُه وموديلُه المطبوعان عليه مسموحان) من الجهة اللي **تحفظ الجهاز**،
 #   ويُقبل لو بقي من الجهاز DEV_KEEP — وإلّا صورةُ Claude البديلة (alts). ما لقى ⇒ القصُّ القديم واسمُه يُبلَّغ الخادم (dirty ⇒ الجرس).
 _OCR = None
-DEV_KEEP = 0.80      # أقلُّ ما يبقى من مربّع الجهاز بعد شيل الكتابة (أقلّ ⇒ تنزل نظيفة ويُبلَّغ)
+DEV_KEEP = 0.90      # أقلُّ ما يبقى من مربّع الجهاز بعد شيل الكتابة — 🖼️ WP-1400: كان 0.80 (قوله 7/12 «٤ بشكل جذري»: «بقي فيها أقل من 90% من الجهاز ما تنقص»)
+MASK_LOSS = 0.03     # 🖼️ WP-1400: الكتابةُ حول الجهاز تنطمس بلون الخلفية بدل القصّ — تُقبل لو ما غطّت من الجهاز أكثر من 3%
+MASK_BG_MIN = 232    # والخلفيةُ حول الكتابة فاتحة (صورُ المتاجر بيضاء) — على بنرٍ ملوّن ما تنطمس (يبان مربّعٌ أبيض)
+GALLERY_MAX = 7      # 🖼️ WP-1400: بعد صور Claude يُجرَّب باقي معرض صفحة المنتج (it.imgs) — صورةٌ ثانية من صفحته
 DEV_FLOOR = 0.40     # تحته الجهازُ نفسُه راح ⇒ القصُّ القديم ويُبلَّغ (المراجعُ الثاني: لا صورةَ بجزءٍ صغيرٍ من الجهاز)
 OUT_PAD = 0.06       # كم يتّسع القصُّ حول مربّع الجهاز قبل الانكماش (مربّعُ Claude تقريبيّ)
 
@@ -366,22 +369,56 @@ def clean_crop(im, box, keep=()):
     return rgb.crop(tuple(int(round(v)) for v in R)), None, kept
 
 
+def mask_crop(im, box, keep=()):
+    """🖼️ WP-1400: بدل القصّ — الجهازُ كاملًا بحاشيته والكتابةُ اللي حوله تنطمس بلون خلفيتها.
+    ⇒ (صورة, كم بقي من الجهاز) أو (None, السبب). نقيّة على القارئ (text_boxes)."""
+    from PIL import ImageDraw, ImageStat
+    rgb = im.convert("RGB"); w, h = rgb.size
+    T = text_boxes(rgb, keep)
+    if T is None: return None, "بلا قارئ"
+    if box: D = tuple(float(v) / 100 * (w if i % 2 == 0 else h) for i, v in enumerate(box))
+    else:
+        from PIL import ImageChops, Image
+        bb = ImageChops.difference(rgb, Image.new("RGB", rgb.size, (255, 255, 255))).convert("L").point(lambda x: 255 if x > 22 else 0).getbbox()
+        D = tuple(float(v) for v in (bb or (0, 0, w, h)))
+    DA = max(1.0, (D[2] - D[0]) * (D[3] - D[1]))
+    px, py = OUT_PAD * w, OUT_PAD * h
+    S = (max(0.0, D[0] - px), max(0.0, D[1] - py), min(float(w), D[2] + px), min(float(h), D[3] + py))
+    hit = [t for t in T if t[2] > S[0] and t[0] < S[2] and t[3] > S[1] and t[1] < S[3]]
+    loss = sum(_ov(t, D) for t in hit) / DA
+    if loss > MASK_LOSS: return None, "الكتابة على الجهاز نفسه (%d%%)" % round(loss * 100)
+    out = rgb.copy(); dr = ImageDraw.Draw(out); m = 3
+    for t in hit:
+        x0, y0, x1, y1 = (max(0, int(t[0]) - m), max(0, int(t[1]) - m), min(w, int(t[2]) + m), min(h, int(t[3]) + m))
+        ring = [rgb.crop(r) for r in ((x0, max(0, y0 - 6), x1, y0), (x0, y1, x1, min(h, y1 + 6))) if r[2] > r[0] and r[3] > r[1]]
+        if not ring: return None, "ما لقيت خلفية حول الكتابة"
+        col = tuple(int(sum(c) / len(c)) for c in zip(*[ImageStat.Stat(r).mean for r in ring]))
+        if min(col) < MASK_BG_MIN: return None, "الكتابة على خلفية ملوّنة"
+        dr.rectangle((x0, y0, x1, y1), fill=col)
+    return out.crop(tuple(int(round(v)) for v in S)), 1.0 - loss
+
+
 def prep_guide_imgs(it, get=_img_get, say=print):
     """لكلِّ موديل: صورُ Claude بالترتيب (pic ثمّ pic.alts) ⇐ القارئُ يشيل الكتابة محافظًا على الجهاز ⇐ أوّلُ وحدة بقي منها DEV_KEEP.
     ما لقى ⇒ الأحسنُ لو بقي منه النصّ · وإلّا القصُّ القديم واسمُه في it["_dirty"] (يُبلَّغ الخادم مع الرفع). يرجع القائمة.
     موديلٌ بلا اختيار Claude (دليلُ أمازون) ⇒ كما كان حرفًا."""
     from PIL import Image
-    dirty = []
+    dirty = []; dirty_at = []   # 🖼️ WP-1400: وترتيبُ الموديل في القائمة (الخادمُ يشيله ويعيد التصميم — لا ينزل بصورةٍ ناقصة)
+    idx = -1
     for pg in it.get("pages") or []:
         for p in pg.get("items") or []:
+            idx += 1
             nm = str(p.get("name") or "")[:30]
             pic = p.get("pic") or {}
             cands = ([(pic["u"], pic.get("box"))] if pic.get("u") else []) + [(a.get("u"), a.get("box")) for a in (pic.get("alts") or []) if a.get("u")]
             if not cands:
                 say("   🖼️", nm, "⇐ الصورة الأولى (بلا اختيار Claude)"); continue
+            # 🖼️ WP-1400: بعد صور Claude ⇐ باقي معرض صفحة المنتج (مربّعُ الجهاز من حوافّ الصورة البيضاء)
+            seen_u = {u for u, _b in cands}
+            cands += [(u, None) for u in (p.get("imgs") or [])[:GALLERY_MAX] if u and u not in seen_u]
             keep = keep_words(p.get("name"), p.get("brand"))
             first = None; best = None; noocr = False
-            for k, (u, bx) in enumerate(cands[:3]):
+            for k, (u, bx) in enumerate(cands):
                 try:
                     im = Image.open(io.BytesIO(get(u))); im.load()
                 except Exception as e:
@@ -392,18 +429,27 @@ def prep_guide_imgs(it, get=_img_get, say=print):
                 say("   🔎", nm, "· صورة", k, "·", ("بقي من الجهاز %d%%" % round(kept * 100)) if c is not None else why)
                 if c is not None and (best is None or kept > best[1]): best = (c, kept, k)
                 if best and best[1] >= DEV_KEEP: break
-            if best and best[1] >= DEV_FLOOR:
+                # 🖼️ WP-1400: القصُّ ياكل من الجهاز ⇒ الجهازُ كاملًا والكتابةُ حوله تنطمس بلون الخلفية
+                mc, mk = mask_crop(im, bx, keep)
+                say("   🩹", nm, "· صورة", k, "· طمس الكتابة:", ("بقي من الجهاز %d%%" % round(mk * 100)) if mc is not None else mk)
+                if mc is not None and (best is None or mk > best[1]): best = (mc, mk, k)
+                if best and best[1] >= DEV_KEEP: break
+            if best and best[1] >= DEV_KEEP:
                 p["img"] = _uri(best[0])
                 say("   🧽", nm, "⇐ صورة", best[2], "بلا كتابة · بقي من الجهاز %d%%" % round(best[1] * 100))
-                # ملاحظةُ المراجع: جزءٌ من الجهاز انقصّ ⇒ ما ينزل بصمت — يُبلَّغ (الجرس) ولو الصورةُ بلا كتابة
-                if best[1] < DEV_KEEP: dirty.append("%s (بقي %d%% من الجهاز)" % (nm, round(best[1] * 100)))
+                continue
+            # 🖼️ WP-1400: ما فيه صورةٌ كاملة بلا كتابة ⇒ يُبلَّغ بترتيبه والخادمُ يشيل الموديل (الدليلُ ما ينزل بصورةٍ ناقصة)
+            if best and best[1] >= DEV_FLOOR and not noocr:
+                p["img"] = _uri(best[0]); dirty.append("%s (بقي %d%% من الجهاز)" % (nm, round(best[1] * 100))); dirty_at.append(idx)
+                say("   ⚠️", nm, "⇐ أحسنُ صورة بقي منها %d%% من الجهاز — تحت %d%% والخادمُ يشيله" % (round(best[1] * 100), round(DEV_KEEP * 100)))
                 continue
             if first is not None: p["img"] = _uri(first)
             if noocr:   # المراجعُ الثاني: القارئُ ما تركّب ⇒ ما ينزل بصمت — يُبلَّغ
                 dirty.append("%s (بلا فحص كتابة — القارئ ما اشتغل)" % nm); say("   ⚠️", nm, "⇐ القصُّ القديم بلا فحص كتابة (القارئ ما اشتغل) — والخادمُ يدري"); continue
             if first is not None:
-                dirty.append(nm); say("   ⚠️", nm, "⇐ ما لقيت قصًّا بلا كتابة يحفظ الجهاز — القصُّ القديم والخادمُ يدري")
+                dirty.append(nm); dirty_at.append(idx); say("   ⚠️", nm, "⇐ ما لقيت قصًّا بلا كتابة يحفظ الجهاز — والخادمُ يشيله")
     it["_dirty"] = dirty
+    it["_dirty_at"] = dirty_at
     return dirty
 
 
