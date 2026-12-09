@@ -760,6 +760,53 @@ def prep_offer_imgs(it, get=_img_get, say=print):
     return out
 
 
+# 🖼️🧽 ═══ WP-1445 (D-512) — صورُ «ماركة اليوم» في علي إكسبريس (ae1) بلا بنر ═══
+#   قوله 2026-12-09 «التصميم المنشور فيه مشكله - الصور تحسها مناسبه ؟» ثمّ «١»: تغريدةُ Zeblaze 10:46 نزلت صورُها التسع بنراتِ المتجر
+#   بكتابتها الإنجليزيّة («24 HOURS FAST SHIPPING» · «Buy Now» · شريطٌ ملوّن) والساعةُ ثلثُ الصورة — لأنّ ae1 كان يمرّ على
+#   prep_card_imgs (قصُّ الحوافّ البيضاء بس) والقارئُ الآليُّ للدليل وحده. الآن: الصورةُ الأولى ثمّ معرضُ صفحة المنتج (`imgs` من productdetail)
+#   ⇐ القارئُ يحكم بمعيار «بنر» نفسِه اللي في متجر اليوم (so_banner_why: سطرٌ عريض أو كتابةٌ كثيرة) — لا «أيُّ حرف»: أرقامُ شاشة الساعة
+#   («10:08») وكتابةُ العلبة ما تخلّي الصورةَ بنرًا (قصُّ الدليل يرفضها فتطيح كلُّ ساعة) ⇐ أوّلُ صورةٍ بلا بنر تُرسم (وحوافُّها تنقصّ كما كانت).
+#   ما لقى في معرضه صورةً بلا بنر ⇒ p["_banner"] بالسبب ⇒ render_az يمنع الصفحة ويبلّغ رقمَ بطاقته مع «small» ⇒ الخادمُ يطلّعه ويدخل بديلُه
+#   (طريقُ WP-1208 نفسُه: جولتان · ما كمّل ⇒ القائمةُ الأولى). القارئُ ما تركّب ⇒ كما كان (الصورةُ الأولى) ويُقال في السجلّ — ما يُدّعى نظيف.
+def prep_ae_imgs(it, get=_img_get, say=print):
+    """يرجع أسماءَ اللي ما لقى لها صورةً بلا بنر (وكلُّ واحدٍ عليه p["_banner"] بالسبب). None ⇒ القارئُ ما اشتغل (ما انفحص شي)."""
+    from PIL import Image
+    out = []
+    for pg in it.get("pages") or []:
+        for p in pg.get("items") or []:
+            cands = [u for u in [p.get("img") or ""] + list(p.get("imgs") or []) if str(u).startswith("http")]
+            cands = list(dict.fromkeys(cands))[:GALLERY_MAX]
+            if not cands: continue
+            nm = str(p.get("name") or "")[:30]
+            keep = keep_words(p.get("name"), it.get("hl"))
+            why1 = ""; seen = 0
+            for k, u in enumerate(cands):
+                try:
+                    im = Image.open(io.BytesIO(get(u))); im.load()
+                except Exception as e:
+                    say("   🖼️", nm, "· صورة", k, "ما نزلت:", repr(e)[:60]); continue
+                seen += 1
+                tb = text_boxes(im, keep)
+                if tb is None:
+                    say("   ⚠️ القارئُ الآليّ ما اشتغل ⇒ صورُ ماركات علي إكسبريس بلا فحص بنر (الصورةُ الأولى كما كانت)")
+                    for pg2 in it.get("pages") or []:   # 🧐 المراجع: وقف في نصّ اللفّة ⇒ ولا منتج يبقى «بنر» (ما يُدّعى فحصٌ ما كمل)
+                        for p2 in pg2.get("items") or []: p2.pop("_banner", None)
+                    prep_card_imgs(it, get=get, say=say); return None
+                why = so_banner_why(tb, im.width, im.height)
+                if not why:
+                    if k: say("   🧽", nm, "⇐ صورة", k, "من معرضه بلا بنر (الأولى:", why1 + ")")
+                    p["img"] = u; break
+                if not why1: why1 = why
+                say("   🚫", nm, "· صورة", k, "بنر:", why)
+            else:
+                if not seen: continue   # ولا صورة نزلت هنا ⇒ مو «بنر» — حارسُ «صورة ما نزلت» (WP-1210) يحكم في الكروم
+                p["_banner"] = why1
+                out.append(nm + " (" + p["_banner"] + ")")
+                say("   ⚠️", nm, "⇐ ما لقيت في معرضه (" + str(len(cands)) + " صور) صورةً بلا بنر ⇒ يطلع ويدخل بديلُه")
+    prep_card_imgs(it, get=get, say=say)
+    return out
+
+
 def offers_html(it, pg):
     """🖼️ WP-1315: صفحةُ so1 — ترتيبُ page_html (sd1) نفسُه وبطاقاتُ cell() نفسُها · العنوانُ المتجر وتحته العرضُ المشترك ذهبيّ ·
     وتحت الشبكة شريطُ الكود. البطاقةُ بلا صورة (بنرٌ انشال) ⇒ رمزٌ مرسوم مكانَ الصورة (.ic — خارج حرّاس الصورة)."""
@@ -1036,6 +1083,7 @@ def render_az(it, scale=2):
         if guide: prep_guide_imgs(it)   # 🖼️ WP-991: أنظفُ صورةٍ من معرض كلِّ موديل
         elif mx: prep_mx_logos(it)      # 🏷️ WP-1005: الشعاراتُ مقصوصةُ الحواف · الأيقوناتُ الصغيرة تُتخطّى
         elif so: prep_offer_imgs(it)    # 🖼️ WP-1315: فحصُ الكتابة (لا بنرات) ثمّ قصُّ الصبح نفسُه
+        elif it.get("layout") == "ae1": prep_ae_imgs(it)   # 🖼️🧽 WP-1445: صورةٌ بلا بنر من معرض المنتج ثمّ قصُّ الصبح نفسُه
         else: prep_card_imgs(it)   # 🖼️ WP-1004: حوافُّ صور التجميعات مقصوصة · 🖼️ WP-1363: والمرافقُ (cp1) معها — كانت مستثناة فنزلت صورُها صغيرة
         for pg in it.get("pages") or []:
             path = os.path.join(HERE, "_azcard_%d.html" % pg["page"])
@@ -1069,6 +1117,13 @@ def render_az(it, scale=2):
             if bwhy: over = list(over) + bwhy
             for i in bidx:
                 if i not in small: small.append(i)
+            # 🖼️🧽 WP-1445: منتجُ ae1 اللي ما له صورةٌ بلا بنر ⇒ عيبٌ يوقف الصفحة ورقمُ بطاقته مع «الصغيرة» (الخادمُ يبدّله) + `_banner_at` (السببُ الصحيح)
+            pg["_banner_at"] = []
+            for i, p in enumerate(pg.get("items") or []):
+                if p.get("_banner"):
+                    over = list(over) + ["صورة «%s» بنر بكتابة (%s) — ما لقيت في معرضه صورة بلا بنر" % (str(p.get("name") or "")[:30], p["_banner"])]
+                    if i not in small: small.append(i)
+                    pg["_banner_at"].append(i)
             png = pgw.screenshot(clip={"x": 0, "y": 0, "width": W, "height": H})
             im = Image.open(io.BytesIO(png)).convert("RGB")
             assert im.size == (W * scale, H * scale), im.size

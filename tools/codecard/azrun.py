@@ -64,7 +64,8 @@ def one(route, todo, upload, icon, pre):
                 #   ⇒ ما تنحسب «فشل» يطيّح التشغيلة (كانت: 3 إيميلات حمرا 5/12 و3 في 6/12 والمصنعُ سليم). البلاغُ ما وصل أو بابٌ بلا بلاغ ⇒ فشلٌ كما كان.
                 reached = False
                 if route in BLOCK_REPORT:
-                    st3, r3 = upload({"sig": it["sig"], "page": page, "blocked": " · ".join(over)[:300], **({"small": small} if small else {}), **({"slot": it["slot"]} if it.get("slot") else {})})
+                    ban = next((p.get("_banner_at") for p in it["pages"] if p.get("page") == page), None)   # 🧽 WP-1445: أيُّ «الصغيرة» صورتُها بنر
+                    st3, r3 = upload({"sig": it["sig"], "page": page, "blocked": " · ".join(over)[:300], **({"small": small} if small else {}), **({"banner": ban} if ban else {}), **({"slot": it["slot"]} if it.get("slot") else {})})
                     reached = st3 == 200 and bool(r3.get("ok"))
                     say("   📮 بلّغ الخادم إن الصفحة انمنعت:", "وصل" if reached else (st3, r3.get("why") or r3))
                     if r3.get("swap"): say("   🔁 الخادم:", r3["swap"])
