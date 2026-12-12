@@ -398,6 +398,31 @@ def mask_crop(im, box, keep=()):
     return out.crop(tuple(int(round(v)) for v in S)), 1.0 - loss
 
 
+def clean_from(cands, keep, nm, get=_img_get, say=print):
+    """🖼️✂️ WP-1494: القلبُ المشترك بين الدليل (prep_guide_imgs) وتجميعة ماركات علي إكسبريس (prep_ae_imgs) — نُقل من الدليل حرفًا.
+    `cands` [(رابط, مربّعُ الجهاز ٪ أو None)] بالترتيب ⇐ القارئُ يشيل الكتابة قصًّا ثمّ طمسًا محافظًا على الجهاز ⇐ يقف عند أوّل وحدة بقي منها DEV_KEEP.
+    ⇒ (best=(صورة, كم بقي, رقمها) أو None, first=أوّلُ صورةٍ نزلت مقصوصةً كما كانت أو None, noocr)."""
+    from PIL import Image
+    first = None; best = None; noocr = False
+    for k, (u, bx) in enumerate(cands):
+        try:
+            im = Image.open(io.BytesIO(get(u))); im.load()
+        except Exception as e:
+            say("   🖼️", nm, "⇐ صورة ما نزلت:", repr(e)[:60]); continue
+        if first is None: first = crop_box(im, bx) if bx else crop_white(im)
+        c, why, kept = clean_crop(im, bx, keep)
+        if why == "بلا قارئ": noocr = True; break
+        say("   🔎", nm, "· صورة", k, "·", ("بقي من الجهاز %d%%" % round(kept * 100)) if c is not None else why)
+        if c is not None and (best is None or kept > best[1]): best = (c, kept, k)
+        if best and best[1] >= DEV_KEEP: break
+        # 🖼️ WP-1400: القصُّ ياكل من الجهاز ⇒ الجهازُ كاملًا والكتابةُ حوله تنطمس بلون الخلفية
+        mc, mk = mask_crop(im, bx, keep)
+        say("   🩹", nm, "· صورة", k, "· طمس الكتابة:", ("بقي من الجهاز %d%%" % round(mk * 100)) if mc is not None else mk)
+        if mc is not None and (best is None or mk > best[1]): best = (mc, mk, k)
+        if best and best[1] >= DEV_KEEP: break
+    return best, first, noocr
+
+
 def prep_guide_imgs(it, get=_img_get, say=print):
     """لكلِّ موديل: صورُ Claude بالترتيب (pic ثمّ pic.alts) ⇐ القارئُ يشيل الكتابة محافظًا على الجهاز ⇐ أوّلُ وحدة بقي منها DEV_KEEP.
     ما لقى ⇒ الأحسنُ لو بقي منه النصّ · وإلّا القصُّ القديم واسمُه في it["_dirty"] (يُبلَّغ الخادم مع الرفع). يرجع القائمة.
@@ -417,23 +442,7 @@ def prep_guide_imgs(it, get=_img_get, say=print):
             seen_u = {u for u, _b in cands}
             cands += [(u, None) for u in (p.get("imgs") or [])[:GALLERY_MAX] if u and u not in seen_u]
             keep = keep_words(p.get("name"), p.get("brand"))
-            first = None; best = None; noocr = False
-            for k, (u, bx) in enumerate(cands):
-                try:
-                    im = Image.open(io.BytesIO(get(u))); im.load()
-                except Exception as e:
-                    say("   🖼️", nm, "⇐ صورة ما نزلت:", repr(e)[:60]); continue
-                if first is None: first = crop_box(im, bx) if bx else crop_white(im)
-                c, why, kept = clean_crop(im, bx, keep)
-                if why == "بلا قارئ": noocr = True; break
-                say("   🔎", nm, "· صورة", k, "·", ("بقي من الجهاز %d%%" % round(kept * 100)) if c is not None else why)
-                if c is not None and (best is None or kept > best[1]): best = (c, kept, k)
-                if best and best[1] >= DEV_KEEP: break
-                # 🖼️ WP-1400: القصُّ ياكل من الجهاز ⇒ الجهازُ كاملًا والكتابةُ حوله تنطمس بلون الخلفية
-                mc, mk = mask_crop(im, bx, keep)
-                say("   🩹", nm, "· صورة", k, "· طمس الكتابة:", ("بقي من الجهاز %d%%" % round(mk * 100)) if mc is not None else mk)
-                if mc is not None and (best is None or mk > best[1]): best = (mc, mk, k)
-                if best and best[1] >= DEV_KEEP: break
+            best, first, noocr = clean_from(cands, keep, nm, get=get, say=say)
             if best and best[1] >= DEV_KEEP:
                 p["img"] = _uri(best[0]); p["_kept"] = best[1]   # 🖼️ WP-1410: نسبةُ الجهاز للفحص البدري
                 say("   🧽", nm, "⇐ صورة", best[2], "بلا كتابة · بقي من الجهاز %d%%" % round(best[1] * 100))
@@ -779,6 +788,18 @@ def prep_ae_imgs(it, get=_img_get, say=print):
             if not cands: continue
             nm = str(p.get("name") or "")[:30]
             keep = keep_words(p.get("name"), it.get("hl"))
+            # 🖼️✂️ WP-1494: Claude قال وين الجهاز (صورةٌ وبديلتان بمربّعه) ⇒ الكتابةُ حوله تنقصّ أو تنطمس (طريقُ الدليل نفسُه · DEV_KEEP)
+            #   — قِيس 12/12 على ABIR: كلُّ معرضها بنر، ومربّعُ الجهاز في صورتها الأولى قصّ الكتابة وبقي من الجهاز 95–100% لأربعٍ من ست.
+            #   ما بقي منه DEV_KEEP ⇒ يكمل الطريقُ القديم (صورةٌ بلا بنر من المعرض) ⇒ وإلّا يطلع ويدخل بديلُه (_banner).
+            pic = p.get("pic") or {}
+            pc = ([(pic["u"], pic.get("box"))] if pic.get("u") else []) + [(a.get("u"), a.get("box")) for a in (pic.get("alts") or []) if a.get("u")]
+            if pc:
+                best, _first, noocr = clean_from(pc, keep, nm, get=get, say=say)
+                if best and best[1] >= DEV_KEEP and not noocr:
+                    p["img"] = _uri(best[0]); p["_kept"] = best[1]
+                    say("   ✂️", nm, "⇐ صورة Claude", best[2], "والكتابةُ حولها انشالت · بقي من الجهاز %d%%" % round(best[1] * 100))
+                    continue
+                if not noocr: say("   ✂️", nm, "⇐ صور Claude ما نظفت (أحسنُها بقي %s من الجهاز) ⇒ أدوّر في المعرض صورةً بلا بنر" % (("%d%%" % round(best[1] * 100)) if best else "0%"))
             why1 = ""; seen = 0
             for k, u in enumerate(cands):
                 try:
