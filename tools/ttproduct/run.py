@@ -118,7 +118,7 @@ def probe(path):
     except Exception: return None
 
 # ═══ 🖼️ الطبقةُ فوق الفيديو ═══
-def overlay(png, l1, l2, search, code, y0=1440):
+def overlay(png, l1, l2, search, code, y0=1440, top="في نون اكتب"):   # 🔁👗 WP-1509: «top» سطرُ الشريط الصغير (شي إن: طريقةُ تفعيل الكود)
     from PIL import Image, ImageDraw, ImageFont
     # نرسم على 1080×1920 ثمّ نصغّر إلى مقاس المقطع — حروفٌ أنعم
     im = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
@@ -128,7 +128,7 @@ def overlay(png, l1, l2, search, code, y0=1440):
     d.rounded_rectangle((540 - w / 2, 150, 540 + w / 2, 365), 36, fill=(255, 255, 255, 245))
     d.text((540, 205), l1, font=f, fill=INK, anchor="mm"); d.text((540, 305), l2, font=f, fill=INK, anchor="mm")
     d.rounded_rectangle((60, y0, 1020, y0 + 330), 40, fill=Y + (250,))
-    d.text((540, y0 + 62), "في نون اكتب", font=ImageFont.truetype(os.path.join(HERE, "fonts", "plexfull-400.ttf"), 44), fill=INK, anchor="mm")
+    d.text((540, y0 + 62), top, font=ImageFont.truetype(os.path.join(HERE, "fonts", "plexfull-400.ttf"), 44), fill=INK, anchor="mm")
     fs = 64
     while fs > 40 and d.textlength(search, font=ImageFont.truetype(os.path.join(HERE, "fonts", "plexfull-700.ttf"), fs)) > 900: fs -= 4
     d.text((540, y0 + 135), search, font=ImageFont.truetype(os.path.join(HERE, "fonts", "plexfull-700.ttf"), fs), fill=INK, anchor="mm")
@@ -300,6 +300,71 @@ def yt_xvid_slot(a, slot, item, code, day, rnd):
     say(f"   ✅ رُفع (من إكس): https://www.youtube.com/shorts/{vid} ({ust}) ← {cl.get('publish_at') or 'الآن'}")
     return 1
 
+# ═══ 🔁👗 WP-1509 (Q2328 · Q2329 «٢ منتجات التابلت»): يومُ شي إن — منتجٌ حقيقيٌّ من رفّ التابلت بصورته ═══
+# الخادمُ يختار المنتجَ ويبني النصّ بكود الدعوة (`yt/state` ⇐ slot.sh · `yt/claim` بـ src_id «sh:<رقمه>») — المصنعُ يرسم ويرفع بس.
+def download_img(url, dst):
+    r = subprocess.run(["curl", "-sSL", "-m", "60", "-A", UA_WEB, "-o", dst, "-w", "%{http_code}", url], capture_output=True, timeout=90)
+    return r.stdout.decode().strip() == "200" and os.path.exists(dst) and os.path.getsize(dst) > 5_000
+
+def render_img_yt(img, png, wav, out):
+    """صورةُ المنتج: خلفيّةٌ مغبّشةٌ منها + المنتجُ في الوسط بتقريبٍ بطيء · ٨٫٧٥ ثانية · 1080×1920."""
+    fc = (f"[0:v]scale=1600:1600:force_original_aspect_ratio=decrease,pad=1600:1600:(ow-iw)/2:(oh-ih)/2:white,split[a][b];"
+          f"[a]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=24:2,eq=brightness=-0.12[bg];"
+          f"[b]zoompan=z='min(zoom+0.0009,1.16)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=263:s=1000x1000:fps=30[fg];"
+          f"[bg][fg]overlay=(W-w)/2:(H-h)/2-70[v];[v][1:v]overlay=0:0,format=yuv420p[o]")
+    cmd = ["ffmpeg", "-v", "error", "-y", "-loop", "1", "-framerate", "30", "-i", img, "-i", png, "-i", wav,
+           "-filter_complex", fc, "-map", "[o]", "-map", "2:a", "-t", "8.75", "-r", "30",
+           "-c:v", "libx264", "-preset", "slow", "-b:v", "3500k", "-maxrate", "4500k", "-bufsize", "7000k",
+           "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out]
+    r = subprocess.run(cmd, capture_output=True)
+    if r.returncode != 0 or not os.path.exists(out): return None, r.stderr.decode()[-300:]
+    return out, None
+
+def sh_lines(title, price, was):
+    """سطران فوق: اسمُ المنتج مختصرًا · وسعرُه كما في صفحته."""
+    t = re.sub(r"\s+", " ", str(title or "")).strip()
+    if len(t) > 24:
+        cut = t[:24].rsplit(" ", 1)[0] if " " in t[:24] else t[:24]
+        t = cut.strip()
+    money = lambda x: ("%g" % round(float(x or 0), 2))
+    l2 = "بـ" + money(price) + " ريال" + ((" بدل " + money(was)) if was and float(was) > float(price) else "")
+    return t, l2
+
+def yt_shein_slot(a, slot, sh, day, rnd):
+    """يُرجع 1 إن رُفع، 0 إن تعذّر (فتكمل الخانةُ بنون)."""
+    say(f"▶️ خانة يوتيوب {slot['day']} {slot['hm']} ← 👗 شي إن «{str(sh.get('title') or '')[:40]}» · {sh.get('price')} ريال")
+    tmp = tempfile.mkdtemp(prefix="yts")
+    img = os.path.join(tmp, "p.jpg")
+    if not download_img(sh.get("img") or "", img): say("   ⚠️ ما نزلت صورةُ منتج شي إن"); return 0
+    png, wav, out = os.path.join(tmp, "ov.png"), os.path.join(tmp, "m.wav"), os.path.join(tmp, "out.mp4")
+    l1, l2 = sh_lines(sh.get("title"), sh.get("price"), sh.get("was"))
+    pct = int(sh.get("new_pct") or 0)
+    mid = ("خصم " + str(pct) + "% لأول طلب") if 1 <= pct <= 90 else "خصم أول طلب"
+    overlay(png, l1, l2, mid, sh.get("code") or "", y0=YT_BAND_Y, top="الصق الكود في بحث شي إن")
+    subprocess.run([sys.executable, os.path.join(HERE, "music.py"), "8.75", str(rnd.randint(1, 10**6)), wav], check=True, capture_output=True)
+    path, err = render_img_yt(img, png, wav, out)
+    if not path: say("   ⚠️ تعثّر الرسم:", err); return 0
+    key = f"YS-{day}-sh-" + re.sub(r"[^A-Za-z0-9]", "", str(sh.get("id") or ""))[-12:]
+    if a.dry:
+        dd = os.environ.get("YT_DRY_OUT") or tempfile.gettempdir(); os.makedirs(dd, exist_ok=True)
+        shutil.copy(path, os.path.join(dd, key + ".mp4"))
+        say(f"   🧪 جافّ: {key} · {os.path.getsize(path)//1000}KB"); return 1
+    cl = api_post("/api/yt/claim", {"key": key, "type": "product", "src_id": "sh:" + str(sh.get("id")), "at": slot["at"]})
+    if not cl.get("ok"):
+        say("   ⚠️ الخادم ما حجز:", cl.get("why") or cl)
+        if cl.get("stop"): raise YtStop(cl.get("why"))
+        return 0
+    try:
+        vid, ust = yt_upload(path, cl)
+    except Exception as e:
+        d = api_post("/api/yt/done", {"key": key, "why": str(e)[:280]}); say("   ⛔ تعذّر الرفع ليوتيوب:", e)
+        if (d or {}).get("stop"): raise YtStop("يوتيوب أوقف الرفع لحدّه — الباقي ينتظر مقعدًا")
+        return 0
+    api_post("/api/yt/done", {"key": key, "video_id": vid})
+    yt_keep(key, path)   # 🎞️ WP-1102
+    say(f"   ✅ رُفع (شي إن): https://www.youtube.com/shorts/{vid} ({ust}) ← {cl.get('publish_at') or 'الآن'}")
+    return 1
+
 def yt_keep(key, path):
     """🎞️ WP-1102 (D-361 · قوله «٢»): نسخةُ الشورت المرفوع تُرسل للخادم فتُحفظ في R2 وتنزل ريلًا في إنستقرام
     في دقيقة الشورت نفسِها. تعذّرُها لا يمسّ يوتيوب (الشورتُ رُفع) — يُقال سببُه فقط."""
@@ -342,7 +407,8 @@ def main_youtube(a):
     pool = [k for k in kinds if k["kind"] not in used_recent]
     # 🔀 WP-931: خاناتُ الأكواد لا تحتاج أنواعًا — فخلوُّ الأنواع يوقف مقاطعَ المنتج وحدها لا الدورة
     is_code = lambda s: s.get("type") in ("codes", "card") and s.get("material")
-    n_prod = sum(1 for s in free[: a.max] if not is_code(s))
+    is_sh = lambda s: s.get("store") == "shein" and s.get("sh")   # 🔁👗 WP-1509: خانةُ شي إن مادّتُها من الخادم
+    n_prod = sum(1 for s in free[: a.max] if not is_code(s) and not is_sh(s))
     if not pool and n_prod: say("⏸️ كلُّ الأنواع نزلت على يوتيوب خلال أيام الراحة — أضِف أنواعًا لـ kinds.json (خاناتُ المنتج تفضى)")
     day = datetime.datetime.utcnow().strftime("%Y%m%d")
     rnd = random.Random("yt" + day)
@@ -357,6 +423,9 @@ def main_youtube(a):
             if is_code(slot):
                 made += yt_code_slot(a, slot, code, day, rnd); continue
             if slot.get("why"): say("   ", slot["why"])
+            if is_sh(slot):
+                if yt_shein_slot(a, slot, slot["sh"], day, rnd): made += 1; continue
+                say("   ↪️ مقطعُ شي إن تعذّر — الخانةُ تاخذ نون")
             done = False
             while xq and not done:
                 if yt_xvid_slot(a, slot, xq.pop(0), code, day, rnd): made += 1; done = True
