@@ -1138,6 +1138,7 @@ def render_az(it, scale=2):
             if bwhy: over = list(over) + bwhy
             for i in bidx:
                 if i not in small: small.append(i)
+            pg["_broken_at"] = list(bidx)   # 🖼️ WP-1520: أيُّ «الصغيرة» صورتُها فاضية أو ما نزلت — الخادمُ يكتب السببَ الصحيح لا «صغيرة»
             # 🖼️🧽 WP-1445: منتجُ ae1 اللي ما له صورةٌ بلا بنر ⇒ عيبٌ يوقف الصفحة ورقمُ بطاقته مع «الصغيرة» (الخادمُ يبدّله) + `_banner_at` (السببُ الصحيح)
             pg["_banner_at"] = []
             for i, p in enumerate(pg.get("items") or []):

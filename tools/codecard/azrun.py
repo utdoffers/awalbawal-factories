@@ -65,7 +65,8 @@ def one(route, todo, upload, icon, pre):
                 reached = False
                 if route in BLOCK_REPORT:
                     ban = next((p.get("_banner_at") for p in it["pages"] if p.get("page") == page), None)   # 🧽 WP-1445: أيُّ «الصغيرة» صورتُها بنر
-                    st3, r3 = upload({"sig": it["sig"], "page": page, "blocked": " · ".join(over)[:300], **({"small": small} if small else {}), **({"banner": ban} if ban else {}), **({"slot": it["slot"]} if it.get("slot") else {})})
+                    brk = next((p.get("_broken_at") for p in it["pages"] if p.get("page") == page), None)   # 🖼️ WP-1520: وأيُّها صورتُها فاضية أو ما نزلت
+                    st3, r3 = upload({"sig": it["sig"], "page": page, "blocked": " · ".join(over)[:300], **({"small": small} if small else {}), **({"banner": ban} if ban else {}), **({"broken": brk} if brk else {}), **({"slot": it["slot"]} if it.get("slot") else {})})
                     reached = st3 == 200 and bool(r3.get("ok"))
                     say("   📮 بلّغ الخادم إن الصفحة انمنعت:", "وصل" if reached else (st3, r3.get("why") or r3))
                     if r3.get("swap"): say("   🔁 الخادم:", r3["swap"])
