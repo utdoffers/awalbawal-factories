@@ -338,9 +338,9 @@ def yt_shein_slot(a, slot, sh, day, rnd):
     if not download_img(sh.get("img") or "", img): say("   ⚠️ ما نزلت صورةُ منتج شي إن"); return 0
     png, wav, out = os.path.join(tmp, "ov.png"), os.path.join(tmp, "m.wav"), os.path.join(tmp, "out.mp4")
     l1, l2 = sh_lines(sh.get("title"), sh.get("price"), sh.get("was"))
-    pct = int(sh.get("new_pct") or 0)
-    mid = ("خصم " + str(pct) + "% لأول طلب") if 1 <= pct <= 90 else "خصم أول طلب"
-    overlay(png, l1, l2, mid, sh.get("code") or "", y0=YT_BAND_Y, top="الصق الكود في بحث شي إن")
+    # 👗🎬 WP-1554: الكودُ في الشريط كودُ المنتج (sh.code = pcode من الخادم) — يُلصق في بحث شي إن فيفتح المنتج نفسه · لا كود دعوة ولا نسبة
+    if not sh.get("code"): say("   ⚠️ منتج شي إن بلا كود منتج"); return 0
+    overlay(png, l1, l2, "يفتح لك المنتج نفسه", sh.get("code") or "", y0=YT_BAND_Y, top="انسخ الكود والصقه في بحث شي إن")
     subprocess.run([sys.executable, os.path.join(HERE, "music.py"), "8.75", str(rnd.randint(1, 10**6)), wav], check=True, capture_output=True)
     path, err = render_img_yt(img, png, wav, out)
     if not path: say("   ⚠️ تعثّر الرسم:", err); return 0
