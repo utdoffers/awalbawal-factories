@@ -517,7 +517,7 @@ def cell(p, span=False):
     pf = (' data-pf="%.3f"' % float(p["pf"])) if p.get("pf") is not None else ""   # 🖼️ WP-1208: امتلاءُ المنتج داخل صورته
     if p.get("offer") is not None:
         # 🖼️ WP-1315: بطاقةُ قسمٍ في متجر العروض — نفسُ البطاقة، والعرضُ مكانَ السعر · بلا صورة (بنرٌ انشال) ⇒ رمزٌ مرسوم
-        pic = ('<div class="pic">%s</div>' % img) if img else '<div class="ic">%s</div>' % SO_TAG
+        pic = ('<div class="pic">%s</div>' % img) if img else '<div class="ic">%s</div>' % so_icon(p.get("name"), 96)   # 🖼️ WP-1569: أيقونةٌ تعبّر لا هديّةٌ لكلّ شي
         return ('<div class="card%s"%s>%s%s<div class="info"><div class="nm">%s</div><div class="pr po"><span class="ofr">%s</span></div></div></div>'
                 % (" span2" if span else "", pf, tag, pic, NM(p.get("name")), E(p.get("offer"))))
     # 📏 WP-1560 (قوله 16/12 «ابنِ الجذري» بعد «ليش صورتين فقط؟» على نكست — 4 من 6 انشالت لأنّ سعرها «يبدأ من»):
@@ -739,6 +739,87 @@ body.t1 .ofr{font-size:19px;padding:3px 12px} body.t2 .ofr{font-size:17px;paddin
 """
 
 
+# 🖼️ ═══ WP-1569 (قوله 2026-12-16 «ابني بشكل جذري» بعد عيّنة ناس) — العرضُ اللي ما له صورة ياخذ أيقونةً تعبّر عنه، والمنشورُ اللي ما بقي فيه ولا صورة ═══
+#   ينرسم بتخطيطٍ نصّي (so_text_html): كلُّ عرضٍ شريطٌ عريض — أيقونتُه + اسمُه + عرضُه بخطٍّ كبير — بدل مربّعات صورٍ صفرا فاضية بأيقونة هديّة.
+#   قِيس 16/12: تغريدةُ «متجر اليوم: طيران ناس» 7:11م نزلت بثلاث مربّعاتٍ كلُّها 🎁 لأنّ قارئ الخدمات كتب img فاضي (أصلحه WP-1569 في lib/sotdtab.js).
+#   الأيقونةُ من كلمات الاسم (عربي وإنجليزي) — ما فيه كلمة ⇒ بطاقةُ سعر (لا هديّة: الهديّةُ للمجانيّ والهدايا بس). نقيّة.
+_SOI = '<svg width="%d" height="%d" viewBox="0 0 24 24" fill="none" stroke="#a07c11" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">%s</svg>'
+SO_ICONS = [
+    ("bag", r"أمتع|امتع|شنط|حقيب|وزن إضافي|baggage|luggage|\bbags?\b", '<rect x="5" y="7" width="14" height="13" rx="2"/><path d="M9 7V4h6v3M9 20v1M15 20v1M10 11v5M14 11v5"/>'),
+    ("plane", r"رحل|طيران|تذاكر|تذكرة|\bflights?\b|\bfly\b|\btickets?\b|\btravel", '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>'),
+    ("hotel", r"فندق|فنادق|إقامة|اقامة|منتجع|عمرة|\bhotels?\b|\bresorts?\b|\bumrah\b", '<path d="M3 21h18M5 21V5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v16M9 8h1M14 8h1M9 12h1M14 12h1M10 21v-4h4v4"/>'),
+    ("car", r"سيار|تأجير|تاجير|ليموزين|\bcars?\b|\brental\b|\brides?\b", '<path d="M5 17h14M6 17v2M18 17v2M3 13l2-6h14l2 6v4H3z"/><circle cx="7.5" cy="13.5" r="1"/><circle cx="16.5" cy="13.5" r="1"/>'),
+    ("food", r"مطعم|وجبة|وجبات|طعام|قهوة|\bfood\b|\bmeals?\b|\bdining\b|\bcoffee\b", '<path d="M4 3v8a3 3 0 0 0 6 0V3M7 3v18M17 3c-2 2-3 5-3 8h4V3zM18 11v10"/>'),
+    ("card", r"تأشير|تاشير|فيزا|\be?-?visa\b", '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/>'),
+    ("box", r"باقات|باقة|حزم|\bpackages?\b|\bbundles?\b", '<path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>'),
+    ("gift", r"هدية|هدايا|مجان|\bgifts?\b|\bfree\b", '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>'),
+]
+SO_ICON_DEF = '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>'   # بطاقةُ سعر
+
+
+def so_icon_kind(name):
+    """اسمُ العرض ⇒ نوعُ أيقونته (plane · bag · hotel · car · food · card · box · gift · tag). أوّلُ نوعٍ يطابق. نقيّة."""
+    t = str(name or "").lower()
+    for k, rx, _ in SO_ICONS:
+        if re.search(rx, t, re.I): return k
+    return "tag"
+
+
+def so_icon(name, px=70):
+    k = so_icon_kind(name)
+    body = next((b for kk, _, b in SO_ICONS if kk == k), SO_ICON_DEF)
+    return _SOI % (px, px, body)
+
+
+def so_offer_parts(offer):
+    """«ابتداءً من 179 ريال» ⇒ ("ابتداءً من", "179", "ريال", "") · «خصم حتى 50%» ⇒ ("خصم حتى", "50%", "", "") ·
+    رقمٌ بلا «%» ولا عملة («اشترِ 1 واحصل على 1 مجانًا») أو بلا رقم ⇒ ("", "", "", offer) نصٌّ متوسّط. نقيّة."""
+    o = re.sub(r"\s+", " ", str(offer or "")).strip()
+    m = re.match(r"^(.{0,24}?)\s*([\d٠-٩][\d٠-٩,٬.٫]*\s*[%٪]?)\s*(ريال|ر\.?\s?س|SAR)?\s*(.*)$", o)
+    if not m or (m.group(4) and len(m.group(4)) > 18) or (not m.group(3) and not re.search(r"[%٪]", m.group(2))):   # رقمٌ بلا % ولا ريال («اشترِ 1») ⇒ نصّ
+        return ("", "", "", o)
+    return (m.group(1).strip(), m.group(2).replace(" ", ""), (m.group(3) or "").strip(), m.group(4).strip())
+
+
+def so_all_noimg(it):
+    """ما بقي في المنشور كلِّه ولا صورة (بعد فلتر البنرات) ⇒ True. نقيّة."""
+    return not any((p.get("img") or "") for pg in (it.get("pages") or []) for p in (pg.get("items") or []))
+
+
+CSS_SOT = """
+.olist{flex:1;display:flex;flex-direction:column;gap:22px;min-height:0;margin-top:6px}
+.orow{flex:1;min-height:0;background:#fff;border:2px solid #ece8e1;border-radius:28px;display:flex;align-items:center;gap:30px;padding:0 40px;overflow:hidden}
+.orow .oi{width:128px;height:128px;border-radius:50%;background:#fdf3d6;display:flex;align-items:center;justify-content:center;flex:none}
+.orow .onm{flex:1;min-width:0;font-size:40px;font-weight:700;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.orow .oof{flex:none;text-align:center;max-width:380px}
+.orow .oof small{display:block;font-size:26px;color:#7a7a7a;line-height:1.3}
+.orow .ob{font-size:84px;font-weight:700;line-height:1.05;white-space:nowrap}
+.orow .ob i{font-style:normal;font-size:34px;margin-right:8px}
+.orow .ot{font-size:32px;font-weight:700;line-height:1.35;color:#1c1c1c}
+body.m4 .orow .oi{width:104px;height:104px} body.m4 .orow .onm{font-size:34px} body.m4 .orow .ob{font-size:66px} body.m4 .orow .oof small{font-size:22px}
+body.m6 .olist{gap:14px} body.m6 .orow{padding:0 30px;gap:22px} body.m6 .orow .oi{width:84px;height:84px} body.m6 .orow .oi svg{width:52px;height:52px}
+body.m6 .orow .onm{font-size:29px} body.m6 .orow .ob{font-size:52px} body.m6 .orow .ob i{font-size:26px} body.m6 .orow .oof small{font-size:19px} body.m6 .orow .ot{font-size:26px}
+"""
+
+
+def so_row(p):
+    pre, big, unit, post = so_offer_parts(p.get("offer"))
+    if big:
+        of = '%s<div class="ob">%s%s</div>%s' % (('<small>%s</small>' % E(pre)) if pre else "", E(big),
+                                              ('<i>%s</i>' % E(unit)) if unit else "", ('<small>%s</small>' % E(post)) if post else "")
+    else:
+        of = '<div class="ot">%s</div>' % E(post)
+    return '<div class="orow"><div class="oi">%s</div><div class="onm">%s</div><div class="oof">%s</div></div>' % (so_icon(p.get("name")), NM(p.get("name")), of)
+
+
+def so_text_html(it, pg):
+    """🖼️ WP-1569: صفحةُ so1 بلا ولا صورة — نفسُ رأس offers_html وشريطُ الكود وتذييلُه، والشبكةُ أشرطةٌ نصّيّة (so_row)."""
+    items = pg.get("items") or []
+    k = len(items)
+    rows = '<div class="olist">%s</div>' % "".join(so_row(p) for p in items)
+    return offers_html(it, pg, grid=rows, body_cls="m6" if k >= 5 else ("m4" if k == 4 else ""), extra_css=CSS_SOT)
+
+
 def so_banner_why(tb, w, h):
     """مناطقُ الكتابة ⇒ سببُ إنّها بنر بالعربي، أو "" لو كتابةُ علبٍ بس. نقيّة."""
     if not tb: return ""
@@ -834,14 +915,14 @@ def prep_ae_imgs(it, get=_img_get, say=print):
     return out
 
 
-def offers_html(it, pg):
+def offers_html(it, pg, grid=None, body_cls="", extra_css=""):
     """🖼️ WP-1315: صفحةُ so1 — ترتيبُ page_html (sd1) نفسُه وبطاقاتُ cell() نفسُها · العنوانُ المتجر وتحته العرضُ المشترك ذهبيّ ·
     وتحت الشبكة شريطُ الكود. البطاقةُ بلا صورة (بنرٌ انشال) ⇒ رمزٌ مرسوم مكانَ الصورة (.ic — خارج حرّاس الصورة)."""
     items = pg.get("items") or []
     k = len(items)
     rows = (k + 1) // 2
     cells = "".join(cell(p, span=(k % 2 == 1 and i == k - 1)) for i, p in enumerate(items))
-    grid = '<div class="grid g2" style="grid-template-rows:repeat(%d,1fr)">%s</div>' % (max(rows, 1), cells)
+    if grid is None: grid = '<div class="grid g2" style="grid-template-rows:repeat(%d,1fr)">%s</div>' % (max(rows, 1), cells)
     if it.get("code"):
         cond = ('<small>%s</small>' % E(it.get("cond"))) if it.get("cond") else '<small>انسخه عند الدفع</small>'
         bar = '<div class="cbar"><div class="lb">%s%s</div><div class="cd">%s</div></div>' % (E(it.get("bar") or "كود الخصم"), cond, E(it.get("code")))
@@ -852,11 +933,11 @@ def offers_html(it, pg):
     of = pg.get("of", 1)
     mark = ('<span class="pg" dir="ltr">(%d/%d)</span>' % (pg["page"], of)) if of > 1 and pg["page"] > 1 else ""   # مثل sd1
     h1 = '<h1>%s%s</h1><div class="gl" style="font-size:%dpx">%s</div>' % (E(it.get("hl")), mark, gfs, E(g))
-    return ('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>%s</style></head><body>'
+    return ('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>%s</style></head><body class="%s">'
             '<div class="top"><div class="logo"><b>✓</b>العروض أول بأول</div><div class="pill">%s · <span>%s</span></div></div>'
             '%s<div class="subt">%s</div>%s%s'
             '<div class="foot"><div>%s</div><div dir="ltr">@awalbawal_sa</div></div>'
-            '</body></html>') % (CSS + CSS_CELL + CSS_SO, E(it.get("store")), E(it.get("pill")), h1, E(it.get("sub")), grid, bar, E(it.get("foot")))
+            '</body></html>') % (CSS + CSS_CELL + CSS_SO + extra_css, body_cls, E(it.get("store")), E(it.get("pill")), h1, E(it.get("sub")), grid, bar, E(it.get("foot")))
 
 
 def mx_trim(im, pad=0.03):
@@ -1109,13 +1190,16 @@ def render_az(it, scale=2):
         so = it.get("layout") == "so1"   # 🖼️ WP-1315: متجرُ اليوم بعروضه — بلا صور
         if guide: prep_guide_imgs(it)   # 🖼️ WP-991: أنظفُ صورةٍ من معرض كلِّ موديل
         elif mx: prep_mx_logos(it)      # 🏷️ WP-1005: الشعاراتُ مقصوصةُ الحواف · الأيقوناتُ الصغيرة تُتخطّى
-        elif so: prep_offer_imgs(it)    # 🖼️ WP-1315: فحصُ الكتابة (لا بنرات) ثمّ قصُّ الصبح نفسُه
+        elif so:
+            prep_offer_imgs(it)    # 🖼️ WP-1315: فحصُ الكتابة (لا بنرات) ثمّ قصُّ الصبح نفسُه
+            it["_text"] = so_all_noimg(it)   # 🖼️ WP-1569: ما بقي ولا صورة ⇒ أشرطةٌ نصّيّة بأيقوناتها
+            if it["_text"]: print("   📝 ما بقي ولا صورة عرض ⇒ التخطيط النصّي (أيقونة + اسم + عرض كبير)")
         elif it.get("layout") == "ae1": prep_ae_imgs(it)   # 🖼️🧽 WP-1445: صورةٌ بلا بنر من معرض المنتج ثمّ قصُّ الصبح نفسُه
         else: prep_card_imgs(it)   # 🖼️ WP-1004: حوافُّ صور التجميعات مقصوصة · 🖼️ WP-1363: والمرافقُ (cp1) معها — كانت مستثناة فنزلت صورُها صغيرة
         for pg in it.get("pages") or []:
             path = os.path.join(HERE, "_azcard_%d.html" % pg["page"])
             # ➕ WP-995: بطاقةُ المرافق بقالبها (cp1)
-            html_ = mix_html(it, pg) if mx else (offers_html(it, pg) if so else (comp_html(it, pg) if it.get("layout") == "cp1" else (guide_html(it, pg) if guide else page_html(it, pg))))
+            html_ = mix_html(it, pg) if mx else ((so_text_html(it, pg) if it.get("_text") else offers_html(it, pg)) if so else (comp_html(it, pg) if it.get("layout") == "cp1" else (guide_html(it, pg) if guide else page_html(it, pg))))
             open(path, "w", encoding="utf-8").write(html_)
             pgw.goto("file://" + path, wait_until="networkidle", timeout=60000)
             pgw.wait_for_timeout(700)
@@ -1127,7 +1211,7 @@ def render_az(it, scale=2):
             broken = pgw.evaluate("[...document.images].filter(i=>!i.complete||!i.naturalWidth).length")
             pgw.evaluate(FIT_JS, FIT_MIN)
             lp = None
-            if not guide and it.get("layout") not in ("cp1", "mx1"):
+            if not guide and it.get("layout") not in ("cp1", "mx1") and not (so and it.get("_text")):   # 🖼️ WP-1569: النصّيُّ بلا صور ⇒ لا «فوق أو جنب» ولا «صورة صغيرة»
                 lp = pgw.evaluate(LAYOUT_PICK_JS)
                 print("   📐 صفحة", pg["page"], "⇐ الصورة", "جنب" if lp["mode"] == "ph" else "فوق", ("· تضييق " + lp["t"]) if lp["t"] else "", "· مساحة المنتج: فوق", lp["pv"], "· جنب", lp["ph"], "· أصغر بطاقة", lp["min"])
             pgw.evaluate(CARDS_FIT_JS)
