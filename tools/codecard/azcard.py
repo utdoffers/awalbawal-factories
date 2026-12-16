@@ -520,10 +520,13 @@ def cell(p, span=False):
         pic = ('<div class="pic">%s</div>' % img) if img else '<div class="ic">%s</div>' % SO_TAG
         return ('<div class="card%s"%s>%s%s<div class="info"><div class="nm">%s</div><div class="pr po"><span class="ofr">%s</span></div></div></div>'
                 % (" span2" if span else "", pf, tag, pic, NM(p.get("name")), E(p.get("offer"))))
+    # 📏 WP-1560 (قوله 16/12 «ابنِ الجذري» بعد «ليش صورتين فقط؟» على نكست — 4 من 6 انشالت لأنّ سعرها «يبدأ من»):
+    #   سعرُ أرخص مقاس ينرسم وفوقه «يبدأ من» — فما يبان سعرَ القطعة، والمنتجُ ما ينشال من التصميم
+    fm = '<div class="frm">يبدأ من</div>' if p.get("from") else ""
     return ('<div class="card%s"%s>%s<div class="pic">%s</div><div class="info">'
-            '<div class="nm">%s</div><div class="sub">%s</div>'
+            '<div class="nm">%s</div><div class="sub">%s</div>%s'
             '<div class="pr"><span class="now">%s</span><span class="cur">ريال</span>%s</div>%s</div></div>'
-            % (" span2" if span else "", pf, tag, img, NM(p.get("name")), E(p.get("sub")), E(p.get("price")), was, sz))
+            % (" span2" if span else "", pf, tag, img, NM(p.get("name")), E(p.get("sub")), fm, E(p.get("price")), was, sz))
 
 
 # 🖼️ WP-1004: قالبُ البطاقة — الصورةُ هي البطل. يُلحق بعد قالب الطبقة (ab1 · ag1 · ae1) فيعلو عليه، ولونُ السعر من --acc لكلِّ طبقة.
@@ -539,6 +542,9 @@ body.ph .card .info,.rows .card .info,.card.span2 .info{flex:1;justify-content:c
 .pr{align-items:baseline;margin-top:4px}
 .now{color:var(--acc);font-size:36px;line-height:1.15} .cur{font-size:19px;color:#666;font-weight:700}
 .pr .bd{margin-inline-start:6px}
+.info .frm{font-size:18px;font-weight:700;color:#666;margin-top:4px;line-height:1}
+.info .frm+.pr{margin-top:0}
+body.t2 .info .frm{font-size:15px}
 .box{display:none}
 .ctg{position:absolute;top:12px;right:12px;background:#1c1c1c;color:#f2c94c;border-radius:30px;padding:4px 14px;font-size:18px;font-weight:700;z-index:2}
 body.t1 .now{font-size:31px} body.t1 .cur{font-size:17px} body.t1 .card{gap:6px}
