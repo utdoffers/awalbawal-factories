@@ -6,6 +6,7 @@
 #      📺 WP-969: ثمّ /api/aeguide/card/todo — دليلُ شراء علي إكسبريس (قبل 23:30 بنصف ساعة)
 #   ② ليست ببصمة اليوم ⇐ تُرسم كلُّ صفحة (azcard.py · كروم) ⇐ JPEG 2160×2700
 #   ③ POST /api/azbrands/card/upload ⇐ صفحةً صفحة (تُقبل ببصمة القائمة وحدها)
+#   ✈️ WP-1603: ثمّ /api/flightday/card/todo — تصميمُ منشور التذاكر (الخلطة ~17:10 · النشر 18:00) بـPillow (fdcard.py)
 #   📱 WP-1312: ثمّ /api/dayapp/card/todo — تصميمُ «تطبيق اليوم» (الاختيار 20:45 · النشر 22:00) بـPillow (dacard.py)
 #   🖼️ WP-973: قبل الرفع يُصغَّر العنوانُ حتى يدخل (أو سطرين) وتضيق البطاقاتُ درجةً إن طالت · وأيُّ عيبٍ باقٍ ⇐ لا رفع
 # ⚖️ لا ينشر شيئًا. التجميعةُ تأخذ التصميمَ إن اكتمل، وإلّا صورَ المنتجات كما كانت. السرّ TT_BOT_KEY نفسُه.
@@ -120,6 +121,35 @@ def one_da():
     return (up, fail)
 
 
+# ✈️🖼️ WP-1603 (Q2438): تصميمُ منشور التذاكر — بندٌ واحد (خلطةُ اليوم) يُرسم بـPillow (fdcard.py)
+def one_fd():
+    st, t = api("/api/flightday/card/todo")
+    if st != 200 or not t.get("ok"):
+        say("⛔ flightday/card/todo ردّ", st, t); return None
+    items = [x for x in (t.get("items") or []) if not x.get("fresh")]
+    if not items:
+        say("✈️ لا تصميمَ تذاكر مطلوب الآن:", t.get("why") or "مرسومٌ ببصمته"); return (0, 0)
+    try:
+        from fdcard import render_fd   # عطلُه ما يطيّح باقي المصنع
+    except Exception as e:
+        say("⛔ fdcard.py ما اشتغل:", repr(e)[:120]); return (0, 1)
+    up = fail = 0
+    for it in items:
+        say(f"✈️ تذاكر {it.get('day')} · التصميم {t.get('layout')}")
+        jpg, over = render_fd(it)
+        if over:
+            for why in over: say("   🚫", why)
+            fail += 1; continue
+        if DRY:
+            os.makedirs("out", exist_ok=True); open(os.path.join("out", "fd_1.jpg"), "wb").write(jpg)
+            say("   🖌️", f"{len(jpg)//1024}KB (جافّ)"); continue
+        st2, r = api_post("/api/flightday/card/upload", {"sig": it["sig"], "jpg": base64.b64encode(jpg).decode()})
+        if st2 == 200 and r.get("ok"): up += 1; say("   ✅", f"{len(jpg)//1024}KB")
+        else: fail += 1; say("   ❌", st2, r.get("why") or r)
+    say(f"🧾 flightday: رُفعت {up} · فشلت {fail}")
+    return (up, fail)
+
+
 # 🖼️🛟 WP-1410 (قوله 2026-12-08 «١ ابنه جذري»): فحصُ صور مرشّحي دليل علي إكسبريس **بدري** (بعد قراءة التابلت ~20:10) — بلا رسم.
 #   الخادمُ يشيل اللي صورتُه ناقصة ويعوّضه من نتائج البحث، أو ينقل للفئة اللي بعدها نفس الليلة — بدل ما نعرف بعد التصميم 23:01.
 def one_pics():
@@ -143,6 +173,8 @@ def main():
     say(f"⏱️ {time.strftime('%Y-%m-%d %H:%M:%SZ', time.gmtime())} · {os.environ.get('GITHUB_EVENT_NAME', 'local')}")
     res = [one(*k) for k in KINDS]
     res.append(one_da())   # 📱🖼️ WP-1312
+    try: res.append(one_fd())   # ✈️🖼️ WP-1603 — عطلُه ما يطيّح باقي المصنع
+    except Exception as e: say("⛔ تصميمُ التذاكر تعثّر:", repr(e)[:160]); res.append((0, 1))
     try: res.append(one_pics())   # 🖼️🛟 WP-1410 — عطلُه ما يطيّح باقي المصنع
     except Exception as e: say("⛔ فحصُ الصور البدري تعثّر:", repr(e)[:160]); res.append((0, 1))
     if all(r is None for r in res): sys.exit(1)
