@@ -41,7 +41,7 @@ def upload(send, tag):
 def main():
     # WP-732(٩): متى ولماذا شُغّل (والعنوانُ يصل مبسَّطًا: بلا حروفٍ تركيّة لا يرسمها الخطّ) — قِيس 2026-10-16 أنّ البطاقة رُسمت 18:33 رياضًا والمنشورُ 16:00 (جدولةُ GitHub تتأخّر)
     say(f"⏱️ {time.strftime('%Y-%m-%d %H:%M:%SZ', time.gmtime())} · {os.environ.get('GITHUB_EVENT_NAME', 'local')} · {os.environ.get('GITHUB_EVENT_SCHEDULE', '')}")
-    up = 0
+    up = 0; crash = 0   # 🧱 WP-1723: crash = بطاقاتٌ انهار رسمُها (عطبُ كود) — تطلع «فشل» ولو انرفع غيرُها
     for rnd in range(1, ROUNDS + 1):   # 🔁 WP-1245: الجولةُ الثانية والثالثة ترسم بس اللي ما صار «fresh» (اللي انرفع يرجع fresh من todo)
         del STALE[:]
         tb_ok = brands()
@@ -60,7 +60,9 @@ def main():
             p = fetch_img(it.get("img"))
             if p is None:
                 fail += 1; say("   ❌", it.get("store"), "صورةُ المنتج لم تُنزَّل — لا بطاقة"); continue
-            jpg = render_ty(it, product=p)
+            try: jpg = render_ty(it, product=p)
+            except Exception as e:   # 🧱 WP-1723: بطاقةٌ ما انرسمت تنعدّ فشلًا بسببها — والباقي يكمل (كانت تطيّح التشغيلةَ كلَّها)
+                fail += 1; crash += 1; say("   ❌", it.get("store"), "رسمُ البطاقة تعذّر:", repr(e)[:200]); continue
             tag = f"{it.get('store')} · {it.get('now')}/{it.get('was')}"
             if DRY:
                 os.makedirs("out", exist_ok=True)
@@ -85,7 +87,7 @@ def main():
         say("   ⚠️ ملخّص الصور:", repr(e)[:120])
     if STALE:
         say(f"⚠️ البصمةُ ما ثبتت بعد {ROUNDS} جولات ({' · '.join(STALE)}) — أطلع «فشل» عشان إعادةُ النداء ترجّعها"); sys.exit(1)
-    if (fail and not up) or not pk_ok or not th_ok or not td_ok: sys.exit(1)
+    if crash or (fail and not up) or not pk_ok or not th_ok or not td_ok: sys.exit(1)
 
 def td_cards(items):
     """🖼️ WP-1063 — تصاميمُ خانات يوم ترينديول ببصمة نصّها (cid=td_am1 · td_am2 · td_rest · td_gen):

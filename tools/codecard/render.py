@@ -167,18 +167,23 @@ def render_ty(item, product=None):
     title = str(item.get("title") or "").strip()
     if title: txt(d, (295, 395), title, True, 44, CH2, maxw=480)
     txt(d, (295, 450), str(item.get("store") or ""), False, 30, GR, maxw=480)
-    d.rounded_rectangle((60, 490, 530, 660), 24, fill=(255, 247, 226), outline=GOLD, width=3)
-    txt(d, (295, 552), "في ترينديول", False, 34, GD, maxw=430)
-    txt(d, (295, 638), _num(item["now"]) + " ر.س", True, 78, CH2, maxw=430)
-    was = "السعر الأصلي  " + _num(item["was"]) + " ر.س"
-    f = fit(d, was, False, 34, 480)
-    txt(d, (295, 735), was, False, 34, GR, maxw=480)
-    w = d.textlength(was, font=f, direction="rtl"); d.line((295 - w / 2, 723, 295 + w / 2, 723), fill=(190, 60, 60), width=3)
-    save = float(item["was"]) - float(item["now"])
-    txt(d, (295, 805), "توفّر " + _num(round(save)) + " ريال", True, 40, GD, maxw=480)
-    pill = "خصم " + str(int(item.get("off") or 0)) + "%" + ((" · الكود " + item["code"]) if item.get("code") else "")
-    d.rounded_rectangle((60, 880, 530, 965), 42, fill=CH2)
-    txt(d, (295, 936), pill, True, 34, (255, 255, 255), maxw=440)
+    # 🎈 WP-1723: «بدل» المنفوخ (فوق 80%) ينشال عند الكاتب (lib/tywas.js · Q2049) ⇒ يوصل was=None وoff=None ⇒ السعرُ بس، بلا «الأصلي» ولا «توفّر» ولا نسبة.
+    #   قِيس: float(None) طيّح التشغيلةَ كلَّها — 16 مرّة يوم 6/12 و12 مرّة يوم 22/12.
+    now = float(item["now"]); was_v = float(item.get("was") or 0); has_was = was_v > now
+    dy = 0 if has_was else 75   # بلا سطرَي «الأصلي» و«توفّر» ⇒ مربّعُ السعر ينزل لوسط المساحة
+    d.rounded_rectangle((60, 490 + dy, 530, 660 + dy), 24, fill=(255, 247, 226), outline=GOLD, width=3)
+    txt(d, (295, 552 + dy), "في ترينديول", False, 34, GD, maxw=430)
+    txt(d, (295, 638 + dy), _num(now) + " ر.س", True, 78, CH2, maxw=430)
+    if has_was:
+        was = "السعر الأصلي  " + _num(was_v) + " ر.س"
+        f = fit(d, was, False, 34, 480)
+        txt(d, (295, 735), was, False, 34, GR, maxw=480)
+        w = d.textlength(was, font=f, direction="rtl"); d.line((295 - w / 2, 723, 295 + w / 2, 723), fill=(190, 60, 60), width=3)
+        txt(d, (295, 805), "توفّر " + _num(round(was_v - now)) + " ريال", True, 40, GD, maxw=480)
+    bits = (["خصم " + str(int(item["off"])) + "%"] if has_was and item.get("off") else []) + (["الكود " + item["code"]] if item.get("code") else [])
+    if bits:
+        d.rounded_rectangle((60, 880, 530, 965), 42, fill=CH2)
+        txt(d, (295, 936), " · ".join(bits), True, 34, (255, 255, 255), maxw=440)
     d.rectangle((0, 1000, S, S), fill=CH2)
     try:
         mk = contain(Image.open(MARK).convert("RGBA"), 60, 60); im.paste(mk, (1000, 1010), mk)
