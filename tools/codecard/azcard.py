@@ -147,6 +147,7 @@ h1 .g{color:#e5372b}
 .c3 .nm{font-size:22px} .c3 .fr{font-size:17px} .c3 .sub{font-size:15px} .c3 .gpr .now{font-size:33px} .c3 .gpr .fm,.c3 .gpr .cur{font-size:16px}
 .c3 .gpr2 .szc,.c3 .gpr2 .off{font-size:14px} .c3 .gpr2 .was{font-size:16px} .c3 .gpr2 .bd{font-size:14px} .c3 .sz{font-size:14px} .c3 .gcard .tg{font-size:16px;padding:4px 11px}
 .c3 .gcard{padding:14px 14px} .c3 .gpic{margin:32px 0 8px}
+.c2 .gcard.stk{padding-top:10px} .c2 .gcard.stk .gpic{margin:0 0 6px}
 body.t1 .nm{-webkit-line-clamp:1} body.t1 .fr{-webkit-line-clamp:1} body.t1 .gpr .now{font-size:34px}
 body.t2 .sub{display:none} body.t2 .sz{display:none}
 .foot{margin-top:14px}
@@ -181,11 +182,12 @@ def gcell(p):
     was = ('<span class="bd">بدل</span><span class="was">%s</span><span class="off" dir="ltr">-%s%%</span>' % (E(p.get("was")), E(p.get("pct")))) if p.get("was") not in (None, "") else ""
     # المقاساتُ بترتيبها من اليمين (55 أوّلًا) — بلا عزلٍ يساريّ (كان يقلبها 85 · 75 · 65 · 55)
     sz = ('<div class="sz">📏 المتوفر: %s%s</div>' % (E(p["sizes"]), (" " + E(p["unit"])) if p.get("unit") else "")) if p.get("sizes") else ""
-    return ('<div class="card gcard">%s<div class="gpic">%s</div><div class="info">'
+    return ('<div class="card gcard%s">%s<div class="gpic">%s</div><div class="info">'
             '<div class="nm">%s</div>%s%s'
             '<div class="gpr">%s<span class="now">%s</span><span class="cur">ريال</span></div>'
             '<div class="gpr2">%s%s</div>%s</div></div>'
-            % (tg, img, NM(p.get("name")), fr, sub, fm, E(p.get("price")), szc, was, sz))
+            % (" stk" if p.get("_sticker") else "", tg, img, NM(p.get("name")), fr,   # 🏷️ WP-1720: صورةُ البائع مربّعة بإطارها ⇒ تاخذ ارتفاع الكرت كلَّه (2×2)
+               sub, fm, E(p.get("price")), szc, was, sz))
 
 
 def guide_html(it, pg):
@@ -398,6 +400,57 @@ def mask_crop(im, box, keep=()):
     return out.crop(tuple(int(round(v)) for v in S)), 1.0 - loss
 
 
+# 🏷️ ═══ WP-1720 (قوله 2026-12-22 «ابنيه كذا») — ما فيه صورةٌ نظيفة ⇒ الصورةُ كاملةً بملصق البائع، بلا قصّ ═══
+#   قِيس 22/12: دليلُ الشاشات طاح بـ3 والحدّ 4 — متجرُ TCL يلصق المواصفات فوق الشاشة نفسِها فبقي بعد القصّ 79% (P8L) و66% (C6K Pro).
+#   أصلُ الـ90% (Q2183) جهازٌ مقصوص (70mai بقي منه 41%) — والصورةُ الكاملة ما ينقص منها شي. فالمعيارُ باقٍ على المقصوصة وحدها.
+#   وما تنزل بملصقها إذا عليها سعرٌ أو خصمٌ أو كود: Claude يقول (promo) لأنّه يقرأ العربيّ، والقارئُ الآليّ يتأكّد. ما قال أو ما قرأ ⇒ ما تنزل.
+PROMO_RE = re.compile(r"(?:(?<![A-Z])(?:SAR|USD|AED|SR|EUR)\s*\.?\s*\d|\bRS\.\s?\d|\d\s*(?:SAR|USD|AED|SR|RS|EUR)\b|[$€£﷼]|(?<![\u0600-\u06FF])ر\.?\s?س(?![\u0600-\u06FF])|ريال|خصم|تخفيض|كود|كوبون|سعر"
+                      r"|\b(?:SALE|DISCOUNT|COUPON|PROMO|VOUCHER|CASHBACK|PRICE)\b|\bSAVE\s*(?:UP|\d|[$€£])|[\d%]\s*OFF\b|\bCODE\s*[:：]|(?<!QR )\bCODE\s+[A-Z]*\d|(?:^|[^\d%\s])\s*[-−–]\s?\d{1,2}\s?%)", re.I)
+PROMO_PCT = re.compile(r"^\W*\d{1,2}\s?%\W*$")              # «50%» لحالها على الصورة = خصم («100% BT.2020» مواصفة)
+PROMO_CODE = re.compile(r"^[A-Z]{3,}\d{2,}(?!W$)[A-Z]?$")     # GCCSF15 · KSA888 (شكلُ أكواد المتجر)
+SPEC_CODE = re.compile(r"^(?:HDR|HDMI|USB|WIFI|LPDDR|DDR|DCI|PCIE|NVME|IPX|GEN|CPU|GPU|RTX|SSD|ANC|IMX|STARVIS|ONKYO|LED|QLED|RGB|DTS|GAN|PPS|MAX|PRO|IPS|RMS|VRR|BT)\d")
+
+
+def read_texts(im):
+    """نصوصُ الصورة كما قرأها القارئ. None ⇒ ما اشتغل."""
+    eng = _ocr()
+    if not eng: return None
+    import numpy as np
+    res, _ = eng(np.array(im.convert("RGB")), use_cls=False)
+    return [str(t or "") for _b, t, _s in (res or [])]
+
+
+def promo_text(texts, keep=()):
+    """أوّلُ نصٍّ فيه سعر أو خصم أو كود — أو None. نقيّة."""
+    for t in texts or []:
+        s = str(t).strip()
+        if PROMO_RE.search(s) or PROMO_PCT.match(s): return s[:40]
+        for w in re.findall(r"[A-Za-z0-9]+", s):
+            if w.upper() in keep: continue
+            if PROMO_CODE.match(w) and not SPEC_CODE.match(w): return w[:40]
+    return None
+
+
+def sticker_from(pic, keep, nm, get=_img_get, say=print):
+    """🏷️ صورُ Claude بالترتيب ⇒ (أوّلُ وحدة كاملةً بملصقها وما عليها سعر/خصم/كود, None) أو (None, السبب)."""
+    from PIL import Image
+    why = "بلا صور من اختيار Claude"
+    for a in [pic] + list(pic.get("alts") or []):
+        if not a.get("u"): continue
+        if a.get("promo") != 0:
+            why = "عليها سعر أو خصم أو كود" if a.get("promo") else "ما انعرف هل عليها سعر أو كود"; say("   🏷️", nm, "·", why); continue
+        try:
+            im = Image.open(io.BytesIO(get(a["u"]))); im.load()
+        except Exception as e:
+            why = "ما نزلت"; say("   🏷️", nm, "· صورة ما نزلت:", repr(e)[:60]); continue
+        tx = read_texts(im)
+        if tx is None: return None, "القارئ ما اشتغل"
+        bad = promo_text(tx, keep)
+        if bad: why = "عليها سعر أو خصم أو كود"; say("   🏷️", nm, "·", why, "·", bad); continue
+        return crop_white(im), None
+    return None, why
+
+
 def clean_from(cands, keep, nm, get=_img_get, say=print):
     """🖼️✂️ WP-1494: القلبُ المشترك بين الدليل (prep_guide_imgs) وتجميعة ماركات علي إكسبريس (prep_ae_imgs) — نُقل من الدليل حرفًا.
     `cands` [(رابط, مربّعُ الجهاز ٪ أو None)] بالترتيب ⇐ القارئُ يشيل الكتابة قصًّا ثمّ طمسًا محافظًا على الجهاز ⇐ يقف عند أوّل وحدة بقي منها DEV_KEEP.
@@ -447,6 +500,14 @@ def prep_guide_imgs(it, get=_img_get, say=print):
                 p["img"] = _uri(best[0]); p["_kept"] = best[1]   # 🖼️ WP-1410: نسبةُ الجهاز للفحص البدري
                 say("   🧽", nm, "⇐ صورة", best[2], "بلا كتابة · بقي من الجهاز %d%%" % round(best[1] * 100))
                 continue
+            # 🏷️ WP-1720: ما فيه نظيفة ⇒ الصورةُ كاملةً بملصقها (بلا سعر ولا خصم ولا كود)
+            swhy = None
+            if not noocr:
+                sim, swhy = sticker_from(pic, keep, nm, get=get, say=say)
+                if sim is not None:
+                    p["img"] = _uri(sim); p["_kept"] = 1.0; p["_sticker"] = 1
+                    say("   🏷️", nm, "⇐ الصورةُ كاملةً بملصق البائع (ما فيه نظيفة)"); continue
+                p["_swhy"] = swhy
             # 🖼️ WP-1400: ما فيه صورةٌ كاملة بلا كتابة ⇒ يُبلَّغ بترتيبه والخادمُ يشيل الموديل (الدليلُ ما ينزل بصورةٍ ناقصة)
             if best and best[1] >= DEV_FLOOR and not noocr:
                 p["img"] = _uri(best[0]); p["_kept"] = best[1]; dirty.append("%s (بقي %d%% من الجهاز)" % (nm, round(best[1] * 100))); dirty_at.append(idx)
@@ -478,7 +539,8 @@ def check_guide_pics(items, get=_img_get, say=print):
         if noocr: out.append({"pid": str(p.get("pid")), "ok": None, "kept": None, "why": "القارئ ما اشتغل"}); continue
         if i in dirty_at:
             out.append({"pid": str(p.get("pid")), "ok": False, "kept": round(kept, 3) if kept is not None else None,
-                        "why": ("بقي %d%% من الجهاز" % round(kept * 100)) if kept is not None else "ما لقيت قصًّا بلا كتابة يحفظ الجهاز"}); continue
+                        "why": (("بقي %d%% من الجهاز" % round(kept * 100)) if kept is not None else "ما لقيت قصًّا بلا كتابة يحفظ الجهاز") + ((" · بملصقها: " + p["_swhy"]) if p.get("_swhy") else "")}); continue
+        if p.get("_sticker"): out.append({"pid": str(p.get("pid")), "ok": True, "kept": 1.0, "sticker": 1, "why": None}); continue
         if kept is not None: out.append({"pid": str(p.get("pid")), "ok": True, "kept": round(kept, 3), "why": None}); continue
         out.append({"pid": str(p.get("pid")), "ok": None, "kept": None, "why": "بلا صور للفحص"})
     return out
