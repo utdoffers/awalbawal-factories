@@ -150,6 +150,32 @@ def one_fd():
     return (up, fail)
 
 
+# ✈️🖼️ WP-1757: بطاقةُ منشور السفر (الخطّة 19:00 · النشر 20:30) لمّا ما له صورُ باقات — Pillow (tdcard.py)
+def one_td():
+    st, t = api("/api/travelday/card/todo")
+    if st != 200 or not t.get("ok"):
+        say("⛔ travelday/card/todo ردّ", st, t); return None
+    items = [x for x in (t.get("items") or []) if not x.get("fresh")]
+    if not items:
+        say("✈️ لا بطاقةَ سفرٍ مطلوبة الآن:", t.get("why") or "مرسومةٌ ببصمتها"); return (0, 0)
+    from tdcard import render_td
+    up = fail = 0
+    for it in items:
+        say(f"✈️ سفر {it.get('day')} · {it.get('kind')} · التصميم {t.get('layout')}")
+        jpg, over = render_td(it)
+        if over:
+            for why in over: say("   🚫", why)
+            fail += 1; continue
+        if DRY:
+            os.makedirs("out", exist_ok=True); open(os.path.join("out", "td_1.jpg"), "wb").write(jpg)
+            say("   🖌️", f"{len(jpg)//1024}KB (جافّ)"); continue
+        st2, r = api_post("/api/travelday/card/upload", {"sig": it["sig"], "jpg": base64.b64encode(jpg).decode()})
+        if st2 == 200 and r.get("ok"): up += 1; say("   ✅", f"{len(jpg)//1024}KB")
+        else: fail += 1; say("   ❌", st2, r.get("why") or r)
+    say(f"🧾 travelday: رُفعت {up} · فشلت {fail}")
+    return (up, fail)
+
+
 # 🖼️🛟 WP-1410 (قوله 2026-12-08 «١ ابنه جذري»): فحصُ صور مرشّحي دليل علي إكسبريس **بدري** (بعد قراءة التابلت ~20:10) — بلا رسم.
 #   الخادمُ يشيل اللي صورتُه ناقصة ويعوّضه من نتائج البحث، أو ينقل للفئة اللي بعدها نفس الليلة — بدل ما نعرف بعد التصميم 23:01.
 def one_pics():
@@ -175,6 +201,8 @@ def main():
     res.append(one_da())   # 📱🖼️ WP-1312
     try: res.append(one_fd())   # ✈️🖼️ WP-1603 — عطلُه ما يطيّح باقي المصنع
     except Exception as e: say("⛔ تصميمُ التذاكر تعثّر:", repr(e)[:160]); res.append((0, 1))
+    try: res.append(one_td())   # ✈️🖼️ WP-1757 — عطلُه ما يطيّح باقي المصنع
+    except Exception as e: say("⛔ بطاقةُ السفر تعثّرت:", repr(e)[:160]); res.append((0, 1))
     try: res.append(one_pics())   # 🖼️🛟 WP-1410 — عطلُه ما يطيّح باقي المصنع
     except Exception as e: say("⛔ فحصُ الصور البدري تعثّر:", repr(e)[:160]); res.append((0, 1))
     if all(r is None for r in res): sys.exit(1)
