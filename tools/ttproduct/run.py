@@ -385,6 +385,11 @@ def pp_hook(title, n=22):
     lines = [" ".join(l.split(" ")[:-1]) if len(l.split(" ")) > 1 and l.split(" ")[-1] in STOP else l for l in lines[:2]]   # ما يعلّق آخرُ السطر بحرف جر
     return lines or [str(title or "")[:n]]
 
+def flat_white(im):
+    """صورةُ متجرٍ شفافة ⇒ على أبيض (WP-1750: convert("RGB") وحدها تقلب الشفاف أسود — مقاطع جو سبورت 22 و23/12)."""
+    from PIL import Image
+    im = im.convert("RGBA"); b = Image.new("RGBA", im.size, (255, 255, 255, 255)); b.alpha_composite(im); return b.convert("RGB")
+
 def pp_card(img_path, pp):
     """1080×1920 jpg بايتات: الاسم · من المتجر · صورةُ المنتج · الحين (وبدل) · وبكود الكود ⇐ السعرُ بعده."""
     from PIL import Image, ImageDraw, ImageFont
@@ -401,7 +406,7 @@ def pp_card(img_path, pp):
     top = y + 100
     box = 880
     d.rounded_rectangle((100, top, 980, top + box), 48, fill=(255, 255, 255))
-    p = Image.open(img_path).convert("RGB")
+    p = flat_white(Image.open(img_path))
     k = min((box - 60) / p.width, (box - 60) / p.height)   # يكبر ويصغر لين يملأ مكانه (درس «ليش دايم الصور صغيره» Q2124)
     p = p.resize((max(1, int(p.width * k)), max(1, int(p.height * k))), Image.LANCZOS)
     im.paste(p, (540 - p.width // 2, top + box // 2 - p.height // 2))
