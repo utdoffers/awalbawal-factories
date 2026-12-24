@@ -33,6 +33,9 @@ jobs:
         run: |
           bash tools/ci-apt.sh ffmpeg xvfb   # WP-881: بمهلةٍ وإعادة — كان يعلّق ١٣–٢١ دقيقة في apt-get update
           pip install --quiet "Pillow>=10" numpy scipy
+          # 🔤 WP-1773: قارئُ الكتابة على فيديو نون (نموذجُه داخل الحزمة) — تعذّرُه ما يوقف مقاطعَ «السعر بعد الكود»
+          pip install --quiet "rapidocr-onnxruntime==1.2.3" || echo "⚠️ ما انركّب قارئُ الكتابة — مقاطعُ نون تتوقّف هالدورة"
+          python3 -c "from rapidocr_onnxruntime import RapidOCR; RapidOCR(); print('✅ قارئُ الكتابة حاضر')" || true
           python3 -c "from PIL import features; assert features.check('raqm'), 'لا raqm'; print('✅ raqm حاضر')"
       - name: صيدٌ ورسمٌ ورفعٌ ليوتيوب
         env:

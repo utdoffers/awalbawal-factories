@@ -168,6 +168,7 @@ def render(src, png, wav, out, wid, hei, dur):
 # بكوده وبوّابته · الرفعُ مباشرةً بـYouTube Data API بـ`publishAt` (يوتيوب ينشره في دقيقته — موعدُ GitHub يتأخّر ساعات).
 YT_UPLOAD_URL = "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status"
 YT_BAND_Y = 1180
+YT_SCANS = 24   # 🔤 WP-1773: أقصى فيديوهاتٍ تُفحص كتابتُها في الدورة
 
 def yt_token():
     """🔑 مفتاحُ رفعٍ قصير (ساعة) من خادمنا — سرُّ القناة الطويل لا يغادر الخادم ولا يسكن GitHub."""
@@ -203,11 +204,21 @@ def yt_upload(path, claim):
     if not j.get("id"): raise RuntimeError("يوتيوب ما أعطى رقمَ الفيديو")
     return j["id"], (j.get("status") or {}).get("uploadStatus")
 
+def yt_cut(dur):
+    """وين يبدأ الجزءُ المستعمل وكم يتسرّع — مرجعٌ واحد للرسم وفحص الكتابة (WP-1773)."""
+    start = max(0.0, min(dur * 0.2, dur - 21.0))
+    return start, max(1.0, min(2.4, (dur - start) / 8.75))
+
+def yt_clean(src, tmp, wid, hei, dur):
+    """🔤 WP-1773: هل الجزءُ اللي بيظهر من الفيديو نظيفٌ من الكتابة؟ — نفسُ قصّ render_yt."""
+    import cliptext
+    start, speed = yt_cut(dur)
+    crop = "scale=540:960:force_original_aspect_ratio=increase,crop=540:960" if hei >= wid else f"crop={wid}:{int(hei * 0.86)}:0:0"
+    return cliptext.scan(src, tmp, start, min(8.75 * speed, dur - start), crop)
+
 def render_yt(src, png, wav, out, wid, hei, dur):
     """مثل render لكن 1080×1920 بمعدّلٍ أعلى ويُرجع الملفّ لا base64."""
-    span = 21.0
-    start = max(0.0, min(dur * 0.2, dur - span))
-    speed = max(1.0, min(2.4, (dur - start) / 8.75))
+    start, speed = yt_cut(dur)
     if hei >= wid:
         fc = f"[0:v]setpts=PTS/{speed},scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},eq=contrast=1.06:saturation=1.12[v];[v][1:v]overlay=0:0,format=yuv420p[o]"
     else:
@@ -390,47 +401,106 @@ def flat_white(im):
     from PIL import Image
     im = im.convert("RGBA"); b = Image.new("RGBA", im.size, (255, 255, 255, 255)); b.alpha_composite(im); return b.convert("RGB")
 
-def pp_card(img_path, pp):
-    """1080×1920 jpg بايتات: الاسم · من المتجر · صورةُ المنتج · الحين (وبدل) · وبكود الكود ⇐ السعرُ بعده."""
+PP_A = 1240   # ارتفاعُ مساحة الصورة فوق — وتحتها شريطُ السعر (فوق ما يغطّيه يوتيوب باسم القناة)
+
+def pp_edge(im):
+    """لونُ أطراف الصورة (وسيطُ الزوايا) — تنحطّ عليه لو ما ملأت المساحة، فلا يبان لها إطار."""
+    w, h = im.size
+    px = [im.getpixel(c) for c in ((2, 2), (w - 3, 2), (2, h - 3), (w - 3, h - 3))]
+    return tuple(sorted(p[i] for p in px)[1] for i in range(3))
+
+def pp_trim(im, bg):
+    """يقصّ الفراغَ حول المنتج فيكبر في مكانه (درس «ليش دايم الصور صغيره» Q2124) — صورةٌ بخلفيّةٍ حقيقيّة تبقى كما هي."""
+    from PIL import Image, ImageChops
+    box = ImageChops.difference(im, Image.new("RGB", im.size, bg)).convert("L").point(lambda v: 255 if v > 14 else 0).getbbox()
+    if not box or (box[2] - box[0]) < im.width * .1 or (box[3] - box[1]) < im.height * .1: return im
+    m = int(max(im.size) * .015)
+    return im.crop((max(0, box[0] - m), max(0, box[1] - m), min(im.width, box[2] + m), min(im.height, box[3] + m)))
+
+def pp_shot(im, bg, z, top):
+    """لقطةٌ 1080×PP_A: top (وين ينتهي شريطُ الاسم) ⇒ المنتجُ كامل تحته ما ينقصّ منه شي · وإلّا مقرّبةٌ (بالكثير 1.5 مرّة، فالطويلُ النحيف ما يضيع). z = التقريب."""
+    from PIL import Image
+    fit = min(1040 / im.width, (PP_A - 40 - (top or 250)) / im.height)
+    k = fit * min(z, 1.0) if top else min(max(1080 / im.width, PP_A / im.height), fit * 1.5) * z
+    cx, cy = 540, (top + 15 + PP_A - 25) / 2 if top else PP_A / 2 + 40
+    w, h = im.width * k, im.height * k
+    x0, y0 = max(0, cx - w / 2), max(0, cy - h / 2); x1, y1 = min(1080, cx + w / 2), min(PP_A, cy + h / 2)
+    src = (max(0.0, (x0 - cx + w / 2) / k), max(0.0, (y0 - cy + h / 2) / k), min(im.width, (x1 - cx + w / 2) / k), min(im.height, (y1 - cy + h / 2) / k))
+    o = Image.new("RGB", (1080, PP_A), bg)
+    o.paste(im.resize((max(1, round(x1 - x0)), max(1, round(y1 - y0))), Image.BICUBIC, box=src), (round(x0), round(y0))); return o
+
+def pp_frames(imgs, pp, dur, fps=30):
+    """🎬 WP-1773 (Q2669 · العيّنةُ المعتمدة 24/12): لقطاتُ المنتج تتحرّك، والسعرُ ينكشف بالتدريج:
+    «قبل» وينشطب ⇐ «الحين» ⇐ شريطُ «وبكود» والسعرُ بعده. يعطي صورةً صورة (1080×1920)."""
     from PIL import Image, ImageDraw, ImageFont
-    import io
-    F = lambda sz, b=True: ImageFont.truetype(os.path.join(HERE, "fonts", "plexfull-700.ttf" if b else "plexfull-400.ttf"), sz)
-    INK, GR, Y = (20, 20, 20), (110, 110, 110), (254, 238, 0)
-    im = Image.new("RGB", (1080, 1920), (246, 244, 239)); d = ImageDraw.Draw(im)
-    y = 150
-    for ln in pp_hook(pp.get("title")):
-        fs = 80
-        while fs > 50 and d.textlength(ln, font=F(fs)) > 960: fs -= 4
-        d.text((540, y), ln, font=F(fs), fill=INK, anchor="mt"); y += fs + 20
-    d.text((540, y + 20), "من " + str(pp.get("store") or ""), font=F(46, False), fill=GR, anchor="mt")
-    top = y + 100
-    box = 880
-    d.rounded_rectangle((100, top, 980, top + box), 48, fill=(255, 255, 255))
-    p = flat_white(Image.open(img_path))
-    k = min((box - 60) / p.width, (box - 60) / p.height)   # يكبر ويصغر لين يملأ مكانه (درس «ليش دايم الصور صغيره» Q2124)
-    p = p.resize((max(1, int(p.width * k)), max(1, int(p.height * k))), Image.LANCZOS)
-    im.paste(p, (540 - p.width // 2, top + box // 2 - p.height // 2))
-    y = top + box + 40
-    now_t = "الحين " + pp_money(pp.get("price")) + " ريال"
-    d.text((980, y + 40), now_t, font=F(58), fill=INK, anchor="rm")
-    if pp.get("was") and float(pp["was"]) > float(pp.get("price") or 0):
-        was_t = "بدل " + pp_money(pp["was"])
-        f = F(44, False); w = d.textlength(was_t, font=f)
-        d.text((100, y + 40), was_t, font=f, fill=GR, anchor="lm")
-        d.line((100, y + 42, 100 + w, y + 42), fill=GR, width=4)
-    y += 110
-    d.rounded_rectangle((100, y, 980, y + 210), 44, fill=INK)
-    d.text((940, y + 70), "وبكود", font=F(46, False), fill=(255, 255, 255), anchor="rm")
-    d.text((940, y + 145), str(pp.get("code") or ""), font=F(60), fill=Y, anchor="rm")
-    af = 104
-    at = pp_money(pp.get("after"))
-    while af > 60 and d.textlength(at, font=F(af)) > 420: af -= 6
-    d.text((140, y + 105), at, font=F(af), fill=Y, anchor="lm")
-    d.text((140 + d.textlength(at, font=F(af)) + 18, y + 125), "ريال", font=F(44), fill=Y, anchor="lm")
-    y += 250
+    import math
+    FF = {}
+    def F(sz, b=True):
+        k = (sz, b)
+        if k not in FF: FF[k] = ImageFont.truetype(os.path.join(HERE, "fonts", "plexfull-700.ttf" if b else "plexfull-400.ttf"), sz)
+        return FF[k]
+    INK, WH, GR, Y = (20, 20, 20), (255, 255, 255), (175, 175, 175), (254, 238, 0)
+    ims, bgs = [], []
+    for p in imgs:
+        im = flat_white(Image.open(p)); bgs.append(pp_edge(im)); im = pp_trim(im, bgs[-1]); k = 1240 / max(im.size)
+        ims.append(im.resize((max(8, int(im.width * k)), max(8, int(im.height * k))), Image.LANCZOS))
+    n = len(ims)
+    # (الصورة · من · إلى · تقريبُ البداية · النهاية · كاملة؟) — أوّلُ لقطةٍ وآخرُها المنتجُ كامل، وبصورةٍ وحدة تتحرّك اللقطةُ عليها
+    shots = [(0, 0.0, 2.2, 0.90, 1.0, True), (1 % n, 2.2, 4.0, 1.18, 1.04, False), (2 % n, 4.0, 5.6, 1.0, 1.14, False), (0, 5.6, dur + 1, 0.92, 1.0, True)]
+    pic = lambda s, t: pp_shot(ims[s[0]], bgs[s[0]], s[3] + (s[4] - s[3]) * min(1, (t - s[1]) / (s[2] - s[1])), 90 + hh if s[5] else 0)
+    ease = lambda t: 1 - (1 - max(0.0, min(1.0, t))) ** 3
+    probe_d = ImageDraw.Draw(Image.new("RGB", (8, 8)))
+    fit = lambda tx, sz, mx, lo=34, b=True: next((z for z in range(sz, lo, -2) if probe_d.textlength(tx, font=F(z, b)) <= mx), lo)
+    head = pp_hook(pp.get("title"), 26); store = "من " + str(pp.get("store") or "")
+    hz = min(fit(l, 58, 900) for l in head); sz = fit(store, 40, 900, 28, False)
+    hw = max([probe_d.textlength(l, font=F(hz)) for l in head] + [probe_d.textlength(store, font=F(sz, False))]) + 80
+    hh = len(head) * (hz + 16) + sz + 44
+    price, was = float(pp.get("price") or 0), float(pp.get("was") or 0)
+    was_t = "قبل " + pp_money(was) + " ريال" if was > price else ""
+    now_t = "الحين " + pp_money(price) + " ريال"; code = str(pp.get("code") or ""); at = pp_money(pp.get("after"))
+    cz, az = fit(code, 76, 400), fit(at, 112, 360, 56)
     foot = "اكتب الكود عند الدفع" + (" · لأول طلب" if pp.get("first") else "") + " · أول بأول"
-    d.text((540, y), foot, font=F(40, False), fill=(51, 51, 51), anchor="mt")
-    b = io.BytesIO(); im.save(b, "JPEG", quality=92); return b.getvalue()
+    for i in range(int(dur * fps)):
+        t = i / fps; im = Image.new("RGB", (1080, 1920), INK)
+        j = next(k for k, s in enumerate(shots) if s[1] <= t < s[2]); s = shots[j]
+        q = pic(s, t)
+        if j and t - s[1] < .25: q = Image.blend(pic(shots[j - 1], s[1]), q, (t - s[1]) / .25)
+        im.paste(q, (0, 0)); d = ImageDraw.Draw(im)
+        d.rounded_rectangle((540 - hw / 2, 90, 540 + hw / 2, 90 + hh), 36, fill=INK); y = 90 + 22
+        for l in head: d.text((540, y + hz // 2), l, font=F(hz), fill=WH, anchor="mm"); y += hz + 16
+        d.text((540, y + sz // 2), store, font=F(sz, False), fill=GR, anchor="mm")
+        if was_t:
+            d.text((980, 1318), was_t, font=F(52), fill=GR, anchor="rm"); e = ease((t - .7) / .4); w = d.textlength(was_t, font=F(52))
+            if e > 0: d.line((980 - w * e, 1322, 980, 1322), fill=(235, 70, 60), width=8)
+        e = ease((t - (1.2 if was_t else .5)) / .4)
+        if e > 0: d.text((100 if was_t else 540, 1318 + int(40 * (1 - e))), now_t, font=F(58), fill=WH, anchor="lm" if was_t else "mm")
+        e = ease((t - 2.6) / .45)
+        if e > 0:
+            y = 1390 + int(530 * (1 - e)); d.rounded_rectangle((60, y, 1020, y + 210), 44, fill=Y)
+            d.text((960, y + 62), "وبكود", font=F(46, False), fill=INK, anchor="rm"); d.text((960, y + 142), code, font=F(cz), fill=INK, anchor="rm")
+            pop = 1 + .12 * math.sin(max(0, min(1, (t - 3.0) / .4)) * math.pi)
+            d.text((110, y + 105), at, font=F(int(az * pop)), fill=INK, anchor="lm")
+            d.text((128 + d.textlength(at, font=F(az)), y + 125), "ريال", font=F(46), fill=INK, anchor="lm")
+            d.text((540, y + 250), foot, font=F(38, False), fill=GR, anchor="mm")
+        yield im
+
+def pp_mp4(imgs, pp, wav, out, dur, keep=None):
+    """يرسم ويضغط مباشرة (بلا ملفّات لقطات). keep ⇒ يحفظ لقطةَ السعر صورةً للمعاينة. ⇒ (المسار، الخطأ)."""
+    import threading
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "1080x1920", "-r", "30", "-i", "-", "-i", wav,
+                          "-t", f"{dur}", "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "medium", "-pix_fmt", "yuv420p", "-b:v", "3500k", "-maxrate", "4500k", "-bufsize", "7000k",
+                          "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", out], stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+    errs = []; th = threading.Thread(target=lambda: errs.append(p.stderr.read())); th.start()
+    try:
+        for i, im in enumerate(pp_frames(imgs, pp, dur)):
+            if keep and i == int(dur * 30) - 1: im.save(keep, "JPEG", quality=90)
+            p.stdin.write(im.tobytes())
+        p.stdin.close()
+    except BrokenPipeError: pass
+    except Exception: p.kill(); p.wait(); th.join(); raise
+    p.wait(); th.join()
+    if p.returncode != 0 or not os.path.exists(out): return None, (errs[0].decode("utf-8", "replace")[-300:] if errs else "") or "ffmpeg طاح"
+    return out, None
 
 def yt_pp_slot(a, slot, pp, day, rnd):
     """يُرجع 1 إن رُفع، 0 إن تعذّر (فتكمل الخانةُ بمقطع نون)."""
@@ -442,16 +512,16 @@ def yt_pp_slot(a, slot, pp, day, rnd):
     if not pp.get("code") or not pp.get("after"): say("   ⚠️ بلا كود أو سعر بعد الكود"); return 0
     wav, out = os.path.join(tmp, "m.wav"), os.path.join(tmp, "out.mp4")
     try:
-        jpg = pp_card(img, pp)
         subprocess.run([sys.executable, os.path.join(HERE, "music.py"), str(ytcodes.DUR), str(rnd.randint(1, 10**6)), wav], check=True, capture_output=True)
-        path, err = ytcodes.still_mp4(jpg, wav, out, tmp)
+        jpg = os.path.join(tmp, "last.jpg")
+        path, err = pp_mp4([img], pp, wav, out, ytcodes.DUR, keep=jpg)   # 🎬 WP-1773: متحرّك بدل الصورة الثابتة
     except Exception as e:
         path, err = None, repr(e)[:200]
     if not path: say("   ⚠️ تعثّر الرسم:", err); return 0
     key = f"YS-{day}-pp-" + re.sub(r"[^A-Za-z0-9]", "", str(pp.get("id") or ""))[-12:]
     if a.dry:
         dd = os.environ.get("YT_DRY_OUT") or tempfile.gettempdir(); os.makedirs(dd, exist_ok=True)
-        shutil.copy(path, os.path.join(dd, key + ".mp4")); open(os.path.join(dd, key + ".jpg"), "wb").write(jpg)
+        shutil.copy(path, os.path.join(dd, key + ".mp4")); shutil.copy(jpg, os.path.join(dd, key + ".jpg"))
         say(f"   🧪 جافّ: {key} · {os.path.getsize(path)//1000}KB"); return 1
     cl = api_post("/api/yt/claim", {"key": key, "type": "product", "src_id": "pp:" + str(pp.get("id")), "at": slot["at"]})
     if not cl.get("ok"):
@@ -507,7 +577,12 @@ def main_youtube(a):
     cutoff = (datetime.datetime.utcnow() - datetime.timedelta(days=rest)).isoformat()
     recent = st.get("recent") or []
     used_recent = {r.get("kind") for r in recent if str(r.get("slot_at") or "") >= cutoff}
-    used_src = {str(r.get("src_id")) for r in recent}
+    # 🚫🔁 WP-1773: كلُّ اللي نزل من الخادم (لا آخر 200) — برقم المنتج وبرقم ملفّ الفيديو · واللي عليه كتابة
+    clips = st.get("clips")
+    used_src = {str(x) for x in (clips or {}).get("ids") or []} | set((clips or {}).get("bad") or {})
+    used_vid = {str(x) for x in (clips or {}).get("vids") or []}
+    vid_key = lambda u: (re.search(r"/(\d{6,})\.mp4(?:$|\?)", str(u)) or [None, str(u)])[1]
+    scans = [YT_SCANS]   # سقفُ ما يُفحص في الدورة (الوقت)
     pool = [k for k in kinds if k["kind"] not in used_recent]
     # 🔀 WP-931: خاناتُ الأكواد لا تحتاج أنواعًا — فخلوُّ الأنواع يوقف مقاطعَ المنتج وحدها لا الدورة
     is_code = lambda s: s.get("type") in ("codes", "card") and s.get("material")
@@ -515,6 +590,10 @@ def main_youtube(a):
     is_pp = lambda s: s.get("store") == "pp" and s.get("pp")      # 🛍️🎬 WP-1605: منتجٌ بسعره بعد الكود — مادّتُه من الخادم
     n_prod = sum(1 for s in free[: a.max] if not is_code(s) and not is_sh(s) and not is_pp(s))
     if not pool and n_prod: say("⏸️ كلُّ الأنواع نزلت على يوتيوب خلال أيام الراحة — أضِف أنواعًا لـ kinds.json (خاناتُ المنتج تفضى)")
+    if n_prod or any(is_pp(s) for s in free[: a.max]):   # بلا سجلّ اللي نزل أو بلا قارئ كتابة ⇒ ما ينزل فيديو نون ما انفحص (الجرسُ يقول الخانةُ فاضية)
+        import cliptext
+        ok_t, why_t = cliptext.ready()
+        if clips is None or not ok_t: say("⛔ مقاطعُ نون موقوفةٌ هالدورة:", "ما وصل سجلُّ اللي نزل" if clips is None else "قارئُ الكتابة ما اشتغل — " + str(why_t)); pool = []
     day = datetime.datetime.utcnow().strftime("%Y%m%d")
     rnd = random.Random("yt" + day)
     rnd.shuffle(pool)
@@ -541,18 +620,28 @@ def main_youtube(a):
                 k = pool.pop(0)
                 say(f"▶️ خانة يوتيوب {slot['day']} {slot['hm']} ← النوع «{k['kind']}»")
                 try:
-                    cands = [c for c in find_videos(k["kind"], k["q"]) if c["id"] not in used_src]
+                    cands = [c for c in find_videos(k["kind"], k["q"]) if str(c["id"]) not in used_src and vid_key(c["video"]) not in used_vid]
                 except Exception as e:
                     say("   ⚠️ تعثّر الصيد:", e); continue
                 got = []
-                for c in cands[:6]:
+                for c in cands:
+                    if scans[0] <= 0: break
                     tmp = tempfile.mkdtemp(prefix="yt")
                     src = os.path.join(tmp, "src.mp4")
                     if not download(c["video"], src): say("   ⚠️ ما نزل الفيديو"); continue
                     p = probe(src)
                     if not p or p[2] < 6: say("   ⚠️ فيديو قصيرٌ أو تالف"); continue
+                    scans[0] -= 1
+                    try: clean, share, sample = yt_clean(src, tmp, *p)
+                    except Exception as e: say("   ⚠️ ما انفحصت كتابتُه:", repr(e)[:120]); continue
+                    if not clean:
+                        say(f"   🔤 عليه كتابة ({share:.0%} من لقطاته «{sample}») — ما ينزل")
+                        if not a.dry:
+                            try: api_post("/api/yt/clip", {"id": str(c["id"]), "why": f"عليه كتابة ({share:.0%})"})
+                            except Exception as e: say("   ⚠️ ما انحفظ حكمُه:", repr(e)[:80])
+                        continue
                     got.append((c, tmp, src, p))
-                    if p[1] >= p[0] or len(got) >= 4: break
+                    if p[1] >= p[0] or len(got) >= 2: break
                 got.sort(key=lambda g: (0 if g[3][1] >= g[3][0] else 1))
                 for c, tmp, src, p in got:
                     hook = rnd.choice(k["hooks"])
@@ -579,6 +668,7 @@ def main_youtube(a):
                         if (d or {}).get("stop"): raise YtStop("يوتيوب أوقف الرفع لحدّه — الباقي ينتظر مقعدًا")
                         done = True; break
                     api_post("/api/yt/done", {"key": key, "video_id": vid})
+                    used_src.add(str(c["id"])); used_vid.add(vid_key(c["video"]))
                     yt_keep(key, path)   # 🎞️ WP-1102
                     say(f"   ✅ رُفع: https://www.youtube.com/shorts/{vid} ({ust}) ← {cl.get('publish_at') or 'الآن'}")
                     made += 1; done = True; break
