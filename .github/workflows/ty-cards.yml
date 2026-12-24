@@ -26,6 +26,8 @@ on:
       - "tools/codecard/tcpack.py"
       - "tools/codecard/tclead.py"
       - "tools/codecard/tyimg.py"   # 🖼️ WP-1367
+      - "tools/codecard/pinrun.py"  # 📌 WP-1803: صورُ بنترست
+      - "tools/codecard/pincard.py"
   workflow_dispatch:
     inputs:
       dry:
@@ -40,7 +42,7 @@ concurrency:
 jobs:
   make:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 23   # 📌 WP-1803: +8 لخطوة بنترست
     steps:
       - uses: actions/checkout@v5
       - name: تجهيز
@@ -55,3 +57,12 @@ jobs:
         run: |
           cd tools/codecard
           if [ "${{ inputs.dry }}" = "true" ]; then python3 tyrun.py --dry; else python3 tyrun.py; fi
+      # 📌 WP-1803: صورُ بنترست — خطوةٌ مستقلّة: تعثّرُ بطاقات ترينديول ما يوقفها، وتعثّرُها ما يخفي نتيجتهم
+      - name: صور بنترست
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        env:
+          TT_BOT_KEY: ${{ secrets.TT_BOT_KEY }}
+        run: |
+          cd tools/codecard
+          if [ "${{ inputs.dry }}" = "true" ]; then python3 pinrun.py --dry; else python3 pinrun.py; fi
