@@ -727,6 +727,8 @@ h1{font-size:60px;font-weight:700;line-height:1.15;margin-top:22px;white-space:n
 .lg{height:96px;display:flex;align-items:center;justify-content:flex-start;padding-left:120px}
 .lg img{max-height:84px;max-width:220px;object-fit:contain;display:block}
 .lg img.wide{max-height:52px;max-width:250px} .lg img.sq{border-radius:20px}
+.lg .chip{background:#151515;border-radius:18px;padding:14px 22px;display:flex;align-items:center} .lg .chip img{max-height:56px;max-width:210px;border-radius:0} .lg .chip img.wide{max-height:44px}
+.n4 .lg .chip img{max-height:92px} .n4 .lg .chip img.wide{max-height:62px;max-width:270px}
 .mono{width:84px;height:84px;border-radius:22px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:44px;font-weight:700;padding-bottom:6px}
 .nm{font-size:30px;font-weight:700;line-height:1.6;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ds{font-size:21px;color:#6d6b66;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1008,7 +1010,9 @@ def mx_trim(im, pad=0.03):
     im = im.convert("RGBA")
     flat = Image.alpha_composite(Image.new("RGBA", im.size, (255, 255, 255, 255)), im).convert("RGB")
     diff = ImageChops.difference(flat, Image.new("RGB", im.size, (255, 255, 255))).convert("L").point(lambda x: 255 if x > 18 else 0)
-    box = diff.getbbox()
+    # 🏷️ WP-1806 (D-371): شعارٌ فيه شفافية ⇒ حدودُه من شفافيته لا من لونه — الأبيضُ على الأبيض كان «فاضي» فما ينقصّ
+    alpha = im.getchannel("A").point(lambda a: 255 if a > 40 else 0)
+    box = alpha.getbbox() if alpha.getextrema()[0] == 0 else diff.getbbox()
     if not box: return im
     w, h = im.size; px, py = int(w * pad), int(h * pad)
     return im.crop((max(0, box[0] - px), max(0, box[1] - py), min(w, box[2] + px), min(h, box[3] + py)))
@@ -1024,7 +1028,10 @@ def prep_mx_logos(it, get=_img_get, say=print):
             out = []
             for u in t.get("logos") or []:
                 if re.search(r"favicon", u, re.I): say("   ↷", t.get("name"), "أيقونة متصفّح لا شعار"); continue
-                if re.search(r"\.svg(\?|$)", u, re.I): out.append(u); continue
+                if re.search(r"\.svg(\?|$)", u, re.I):   # 🏷️ WP-1806: مضمَّنٌ مثل غيره ⇒ كروم يقدر يقيس لونَه (الخارجيُّ يقفل القياس)
+                    try: out.append("data:image/svg+xml;base64," + base64.b64encode(get(u)).decode())
+                    except Exception as e: say("   ↷", t.get("name"), "ما تحمّل الشعار:", str(e)[:60])
+                    continue
                 try:
                     im = Image.open(io.BytesIO(get(u))); im.load()
                 except Exception as e:
@@ -1032,7 +1039,7 @@ def prep_mx_logos(it, get=_img_get, say=print):
                 if max(im.size) < MX_LOGO_MIN: say("   ↷", t.get("name"), "شعارٌ صغير", im.size); continue
                 im = mx_trim(im); im.thumbnail((640, 640))
                 buf = io.BytesIO(); im.save(buf, "PNG", optimize=True)
-                out.append("data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()); break
+                out.append("data:image/png;base64," + base64.b64encode(buf.getvalue()).decode())   # 🏷️ WP-1806: والاحتياطيُّ معه — اللي ما يبان يُرفض ويُجرَّب بعده
             t["logos"] = out
 
 
@@ -1042,21 +1049,42 @@ MX_LOGO_MIN = 96
 MX_LOGO_JS = """async (minw) => {
   const load = (u) => new Promise((res) => { const im = new Image(); const t = setTimeout(() => res(null), 9000);
     im.onload = () => { clearTimeout(t); res(im); }; im.onerror = () => { clearTimeout(t); res(null); }; im.src = u; });
-  let drawn = 0, all = 0;
+  // 🏷️ WP-1806 (D-371 · Q2729): الشعارُ يبان؟ — تُقاس نقاطُه الظاهرة على الأبيض وعلى الغامق.
+  //   أبيضُ/فاتحٌ بخلفيّةٍ شفّافة ⇒ «dark» (شريحةٌ غامقة) · ما يبان على الاثنين ⇒ «none» (يُرفض ⇒ اللي بعده ⇒ الحرف) · وإلّا «light».
+  const tone = (im) => {
+    const W = 200, H = Math.max(8, Math.round(W * (im.naturalHeight || 1) / (im.naturalWidth || 3)));
+    const c = document.createElement('canvas'); c.width = W; c.height = Math.min(H, 400);
+    const x = c.getContext('2d'); x.drawImage(im, 0, 0, c.width, c.height);
+    let d; try { d = x.getImageData(0, 0, c.width, c.height).data; } catch (e) { return 'light'; }
+    let ink = 0, onW = 0, onD = 0, tot = c.width * c.height;
+    for (let i = 0; i < d.length; i += 4) { if (d[i + 3] <= 60) continue; ink++;
+      const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; if (l < 205) onW++; if (l > 75) onD++; }
+    if (ink < tot * 0.01) return 'none';
+    if (ink > tot * 0.97) return onW < tot * 0.012 ? 'none' : 'light';   // صورةٌ بلا شفافية: خلفيّتُها منها
+    const w = onW / ink, k = onD / ink;
+    if (w >= 0.6) return 'light';
+    if (k >= 0.6 && k > w) return 'dark';
+    return w >= 0.35 ? 'light' : 'none';
+  };
+  let drawn = 0, all = 0; const tones = [];
   for (const box of document.querySelectorAll('.lg')) {
     all++;
     let list = []; try { list = JSON.parse(box.dataset.logos || '[]'); } catch (e) {}
     for (const u of list) {
       const im = await load(u);
       if (!im) continue;
-      const svg = /\\.svg(\\?|$)/i.test(u);
+      const svg = /\\.svg(\\?|$)|^data:image\\/svg/i.test(u);
       if (!svg && im.naturalWidth < minw && im.naturalHeight < minw) continue;
+      const tn = tone(im); if (tn === 'none') { tones.push(tn); continue; }
       const r = (im.naturalWidth || 3) / (im.naturalHeight || 1);
       im.className = r >= 2.2 ? 'wide' : (r > 0.8 && r < 1.25 ? 'sq' : '');
-      box.innerHTML = ''; box.appendChild(im); drawn++; break;
+      if (svg) { const h = Math.min(r >= 2.2 ? 52 : 80, 210 / r); im.style.height = Math.round(h) + 'px'; im.style.width = Math.round(h * r) + 'px'; }   // SVG بلا مقاس ينضغط لصفر
+      box.innerHTML = '';
+      if (tn === 'dark') { const ch = document.createElement('div'); ch.className = 'chip'; ch.appendChild(im); box.appendChild(ch); } else box.appendChild(im);
+      tones.push(tn); drawn++; break;
     }
   }
-  return {drawn, all};
+  return {drawn, all, tones};
 }"""
 
 
