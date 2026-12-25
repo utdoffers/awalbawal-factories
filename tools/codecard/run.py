@@ -17,7 +17,22 @@ MAX_PER_RUN = int(os.environ.get("CC_MAX", "120"))
 
 def say(*a): print(" ".join(str(x) for x in a), flush=True)
 
+# 🔁 WP-1831 (Q2757): الموقعُ يردّ 5xx لحظاتٍ (25/12 14:37 — رفعُ صفحة الحلويات الأولى ردّ 520 فضاعت وهي مرسومة) ⇒ يُعاد بعد ثوانٍ.
+#   الرفعُ آمنُ الإعادة (كلُّ الأبواب تكتب فوق نفس الصفحة ببصمتها) · 4xx حكمٌ من خادمنا ⇒ ما يُعاد · والسقفُ RETRY_BUDGET_S يحمي وقتَ التشغيلة.
+RETRY_WAITS = (4, 12, 25)
+RETRY_BUDGET_S = 180            # مجموعُ الانتظار في التشغيلة كلِّها (لا لكلِّ نداء) — موقعٌ طايحٌ طويلًا ما ياكل وقتَ المصنع
+_retry_spent = 0
+
 def _req(path, body=None):
+    global _retry_spent
+    for i in range(len(RETRY_WAITS) + 1):
+        st, r = _req1(path, body)
+        if 0 < st < 500 or i == len(RETRY_WAITS) or _retry_spent + RETRY_WAITS[i] > RETRY_BUDGET_S: return st, r
+        w = RETRY_WAITS[i]; _retry_spent += w
+        say(f"   🔁 {path.split('?')[0]} ردّ {st or r.get('why')} — يُعاد بعد {w} ث ({i + 1}/{len(RETRY_WAITS)})")
+        time.sleep(w)
+
+def _req1(path, body=None):
     data = json.dumps(body, ensure_ascii=False).encode("utf-8") if body is not None else None
     req = urllib.request.Request(BASE + path, data=data, method="POST" if data is not None else "GET")
     req.add_header("User-Agent", UA_SELF); req.add_header("Accept", "application/json")
@@ -28,6 +43,8 @@ def _req(path, body=None):
     except urllib.error.HTTPError as e:
         try: return e.code, json.loads(e.read().decode("utf-8", "replace"))
         except Exception: return e.code, {}
+    except (OSError, ValueError) as e:   # انقطاعٌ · مهلة · ردٌّ مو JSON — كان يطيّح التشغيلة كلَّها
+        return 0, {"why": "ما وصل: " + repr(e)[:100]}
 
 def api(path): return _req(path)
 def api_post(path, body): return _req(path, body)
