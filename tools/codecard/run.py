@@ -70,10 +70,28 @@ def pick(it):
     if cands: return None, max(cands, key=lambda x: x.width), "logo"
     return None, None, "name"
 
+def temu(t):
+    """🧡 WP-1859: صورةُ عرض تيمو بأرقام لوحته — حقلٌ مستقلٌّ في todo. فشلُها ما يوقف بطاقاتِ الأكواد."""
+    it = t.get("temu")
+    if not it: say("⚠️ تيمو: اللوحة ما رجّعت حقلَ temu في cc/todo"); return True   # لوحةٌ أقدم من المصنع
+    if it.get("error"): say("   ❌ تيمو:", it["error"]); return False
+    if it.get("fresh"): return True
+    tag = f"تيمو · باقة {it.get('bundle')} · خصم {it.get('off')}%"
+    try:
+        from temucard import render_temu
+        jpg = render_temu(it, max_b64=t.get("max_b64"))
+    except Exception as e: say("   ❌", tag, "ما انرسمت:", repr(e)[:120]); return False
+    if DRY:
+        os.makedirs("out", exist_ok=True); open(os.path.join("out", "temu.jpg"), "wb").write(jpg)
+        say("   🖌️", tag, f"{len(jpg)//1024}KB (جافّ)"); return True
+    st, r = api_post("/api/cc/upload", {"ckey": it["ckey"], "sig": it["sig"], "jpg": base64.b64encode(jpg).decode()})
+    ok = st == 200 and r.get("ok"); say("   ✅" if ok else "   ❌", tag, f"{len(jpg)//1024}KB", "" if ok else (r.get("why") or r)); return bool(ok)
+
 def main():
     st, t = api("/api/cc/todo")
     if st != 200 or not t.get("ok"):
         say("⛔ cc/todo ردّ", st, t); sys.exit(1)
+    temu_ok = temu(t)
     items = t.get("items") or []
     need = [i for i in items if not i.get("fresh")]
     say(f"🎟️ أكواد منشورة: {len(items)} · تحتاج رسمًا: {len(need)} · التصميم {t.get('layout')}")
@@ -96,7 +114,7 @@ def main():
         else: fail += 1; say("   ❌", tag, st2, r.get("why") or r)
         time.sleep(0.3)
     say(f"🧾 رُسمت: إعلان {done['poster']} · شعار {done['logo']} · اسم {done['name']} · رُفعت {up} · أكبر من السقف {big} · فشلت {fail}")
-    if fail and not up: sys.exit(1)
+    if (fail and not up) or not temu_ok: sys.exit(1)
 
 if __name__ == "__main__":
     main()
