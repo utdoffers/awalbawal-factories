@@ -149,13 +149,13 @@ def lead_html(it, pics):
     bar = ('<span>وبكود <b>%s</b> تنزل أكثر</span><span>%s</span>' % (E(it["code"]), lk)) if it.get("code") else '<span>%s</span><span></span>' % lk
     return ('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>%s</style></head><body>' + (TOP if when else TOP_PLAIN) +
             '<h1>%s</h1>%s<div class="chips">%s</div><div class="g3 fill n%d">%s</div>%s<div class="bar">%s</div>'
-            '<div class="foot"><span>الأسعار من ترينديول %s قبل الكود · تتغير بأي لحظة</span><span dir="ltr">@awalbawal_sa</span></div>'
+            '<div class="foot"><span>الأسعار من ترينديول %s%s · تتغير بأي لحظة</span><span dir="ltr">@awalbawal_sa</span></div>'
             '</body></html>') % (CSS + FILL, E(when),
                                  # 🟠 WP-1438 (Q2231): خانةُ 5:00 بعرضٍ واحد ⇒ العنوانُ الثابت من الخادم («عروض ترينديول <em>بخصم يوصل N%</em>») بدل اسمه
                                  HEAD(it["head"]) if it.get("head") else "%s <em>%s</em>" % (E(it.get("brand")), (E(it["offer"]) if it.get("offer") else "من %s ريال" % E(num(it.get("from"))))),
                                  # 🎁 WP-1227: حسبةُ العرض سطرٌ تحت العنوان («3 قطع بـ130 ريال بدل 300») — في العنوان نفسه كانت تطلع برّا الصورة
                                  ('<div style="font-size:46px;font-weight:700;color:#1f1f1f;margin:-4px 0 16px">%s</div>' % E(it["math"])) if it.get("offer") and it.get("math") else "",
-                                 '<div class="plus">+</div>'.join(chips), min(len(cells), 6), "".join(cells), also, bar, E(day_ar(it.get("date"))))
+                                 '<div class="plus">+</div>'.join(chips), min(len(cells), 6), "".join(cells), also, bar, E(day_ar(it.get("date"))), " قبل الكود" if it.get("code") or (a or {}).get("code") else "")   # 🏷️ WP-1876: بلا كود ⇒ لا «قبل الكود»
 
 
 def rest_html(it, pics=None):
@@ -278,7 +278,7 @@ GRID = """
 def grid_html(it, pics):
     cells = []
     for i, x in enumerate((it.get("cells") or [])[:4]):
-        cd = ('<div class="cd">%s</div>' % E(x["code"])) if x.get("code") else '<div class="cd no">الخصم في السلة</div>'
+        cd = ('<div class="cd">%s</div>' % E(x["code"])) if x.get("code") else "" if x.get("plain") else '<div class="cd no">الخصم في السلة</div>'   # 🏷️ WP-1876: بلا خصم ⇒ لا وعد
         if x.get("tile") == "product":
             off = ('<div class="o">-%d%%</div>' % int(x["off"])) if x.get("off") else ""
             cells.append('<div class="cat" data-card>%s<div class="ph"><img src="%s" data-p="%s"></div><div class="t">%s</div><div class="p"><b>%s</b>ريال</div>'
@@ -291,11 +291,12 @@ def grid_html(it, pics):
             cells.append('<div class="cat ctile"><div class="bn">%s</div>%s%s%s</div>' % (E(x.get("name")), up, cd, ex))
     more = int(it.get("more") or 0)
     lk = "الرابط في التغريدة" if int(it.get("links") or 0) == 1 else "الروابط في التغريدة"
-    bar = '<span>كل عرض بكوده</span><span>%s%s</span>' % (lk, " · وغيرها في النص" if more else "")   # 🔢 Q1945: لا عددَ لما في المنشور
+    coded = any(x.get("code") for x in (it.get("cells") or []))   # 🏷️ WP-1876: ولا كود في الصورة ⇒ لا «كل عرض بكوده» ولا «قبل الكود»
+    bar = '<span>%s</span><span>%s%s</span>' % ("كل عرض بكوده" if coded else "الأسعار من صفحة ترينديول", lk, " · وغيرها في النص" if more else "")   # 🔢 Q1945: لا عددَ لما في المنشور
     return ('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>%s</style></head><body>' + TOP +
             '<h1>%s</h1><div class="g3 fill n%d">%s</div><div class="bar">%s</div>'
-            '<div class="foot"><span>الأسعار من ترينديول %s قبل الكود · تتغير بأي لحظة</span><span dir="ltr">@awalbawal_sa</span></div>'
-            '</body></html>') % (CSS + FILL + GRID, E(it.get("when") or ""), HEAD(it.get("head")), max(1, len(cells)), "".join(cells), bar, E(day_ar(it.get("date"))))
+            '<div class="foot"><span>الأسعار من ترينديول %s%s · تتغير بأي لحظة</span><span dir="ltr">@awalbawal_sa</span></div>'
+            '</body></html>') % (CSS + FILL + GRID, E(it.get("when") or ""), HEAD(it.get("head")), max(1, len(cells)), "".join(cells), bar, E(day_ar(it.get("date"))), " قبل الكود" if coded else "")
 
 
 def render_grid(it, fetch, scale=2):
