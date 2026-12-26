@@ -313,9 +313,13 @@ def yt_xvid_slot(a, slot, item, code, day, rnd):
 
 # ═══ 🔁👗 WP-1509 (Q2328 · Q2329 «٢ منتجات التابلت»): يومُ شي إن — منتجٌ حقيقيٌّ من رفّ التابلت بصورته ═══
 # الخادمُ يختار المنتجَ ويبني النصّ بكود الدعوة (`yt/state` ⇐ slot.sh · `yt/claim` بـ src_id «sh:<رقمه>») — المصنعُ يرسم ويرفع بس.
+IMG_WHY = [""]   # 🏭 WP-1889: ليش ما نزلت آخرُ صورة — يروح للخادم مع البلاغ
 def download_img(url, dst):
-    r = subprocess.run(["curl", "-sSL", "-m", "60", "-A", UA_WEB, "-o", dst, "-w", "%{http_code}", url], capture_output=True, timeout=90)
-    return r.stdout.decode().strip() == "200" and os.path.exists(dst) and os.path.getsize(dst) > 5_000
+    try: r = subprocess.run(["curl", "-sSL", "-m", "60", "-A", UA_WEB, "-o", dst, "-w", "%{http_code}", url], capture_output=True, timeout=90)
+    except Exception as e: IMG_WHY[0] = "تعذّر التنزيل: " + repr(e)[:80]; return False
+    code, size = r.stdout.decode().strip(), os.path.getsize(dst) if os.path.exists(dst) else 0
+    IMG_WHY[0] = "" if code == "200" and size > 5_000 else f"HTTP {code or '000'} · {size} بايت"
+    return not IMG_WHY[0]
 
 def render_img_yt(img, png, wav, out):
     """صورةُ المنتج: خلفيّةٌ مغبّشةٌ منها + المنتجُ في الوسط بتقريبٍ بطيء · ٨٫٧٥ ثانية · 1080×1920."""
@@ -502,14 +506,44 @@ def pp_mp4(imgs, pp, wav, out, dur, keep=None):
     if p.returncode != 0 or not os.path.exists(out): return None, (errs[0].decode("utf-8", "replace")[-300:] if errs else "") or "ffmpeg طاح"
     return out, None
 
+YT_PP_TRIES = 4   # منتجاتٌ بالكثير للخانة في التشغيل الواحد
+
+def yt_fail(a, at, stage, why, pp=None):
+    """🏭📣 WP-1889: يبلّغ الخادمَ وش طاح وليش ⇒ ردُّه (next: منتجُ متجرٍ ثاني · wait: الخانةُ تنتظر التابلت). تعذّرُ البلاغ ينقال وما يوقف الدفعة."""
+    if a.dry: return {}
+    pp = pp or {}
+    try: return api_post("/api/yt/fail", {"at": at, "stage": stage, "why": str(why)[:160], "id": pp.get("id"), "src": pp.get("src"), "store": pp.get("store"), "img": pp.get("img")}) or {}
+    except Exception as e: say("   ⚠️ ما وصل البلاغ:", repr(e)[:120]); return {}
+
+def last_warn(n0):
+    """آخرُ تحذيرٍ كتبه المصنعُ من بعد السطر n0 — سببُ الطيحة بكلماته للبلاغ."""
+    w = [x for x in REPORT[n0:] if "⚠️" in x or "⛔" in x]
+    return re.sub(r"^[\s⚠️⛔]+", "", w[-1])[:150] if w else "بلا سبب مكتوب"
+
+def yt_pp_fill(a, slot, day, rnd, later):
+    """🛍️ WP-1889: يعبّي خانةَ «السعر بعد الكود» — طاح منتج ⇒ يبلّغ وياخذ غيرَه من متجرٍ ثاني. ⇒ "done" · "noon" (ما بقي منتج) · "wait" (الخانةُ تنتظر التابلت)."""
+    pp, seen = slot["pp"], set()
+    for _ in range(YT_PP_TRIES):
+        if not pp or pp.get("id") in seen: return "noon"
+        seen.add(pp.get("id"))
+        fail = yt_pp_slot(a, slot, pp, day, rnd)
+        if not fail: return "done"
+        r = yt_fail(a, slot["at"], fail[0], fail[1], pp)
+        for s in later:   # الخادمُ بدّل ⇒ باقي الخانات بمادّتها الجديدة (ما يتكرّر متجرٌ بينها)
+            if s.get("at") in (r.get("pps") or {}): s["pp"] = r["pps"][s["at"]]
+        if r.get("wait"): say("   ⏱️", r["wait"]); return "wait"
+        pp = r.get("next")
+        if pp: say("   🔁 منتجٌ ثاني للخانة")
+    return "noon"
+
 def yt_pp_slot(a, slot, pp, day, rnd):
-    """يُرجع 1 إن رُفع، 0 إن تعذّر (فتكمل الخانةُ بمقطع نون)."""
+    """يُرجع None إن رُفع، وإلّا (المرحلة، السبب) — WP-1889: السببُ يوصل الخادم."""
     import ytcodes
     say(f"▶️ خانة يوتيوب {slot['day']} {slot['hm']} ← 🛍️ {pp.get('store')} «{str(pp.get('title') or '')[:40]}» · {pp.get('price')} ⇐ {pp.get('after')} بكود {pp.get('code')}")
     tmp = tempfile.mkdtemp(prefix="ypp")
     img = os.path.join(tmp, "p.jpg")
-    if not download_img(pp.get("img") or "", img): say("   ⚠️ ما نزلت صورةُ المنتج"); return 0
-    if not pp.get("code") or not pp.get("after"): say("   ⚠️ بلا كود أو سعر بعد الكود"); return 0
+    if not download_img(pp.get("img") or "", img): say("   ⚠️ ما نزلت صورةُ المنتج:", IMG_WHY[0]); return ("img", IMG_WHY[0])
+    if not pp.get("code") or not pp.get("after"): say("   ⚠️ بلا كود أو سعر بعد الكود"); return ("claim", "بلا كود أو سعر بعد الكود")
     wav, out = os.path.join(tmp, "m.wav"), os.path.join(tmp, "out.mp4")
     try:
         subprocess.run([sys.executable, os.path.join(HERE, "music.py"), str(ytcodes.DUR), str(rnd.randint(1, 10**6)), wav], check=True, capture_output=True)
@@ -517,27 +551,27 @@ def yt_pp_slot(a, slot, pp, day, rnd):
         path, err = pp_mp4([img], pp, wav, out, ytcodes.DUR, keep=jpg)   # 🎬 WP-1773: متحرّك بدل الصورة الثابتة
     except Exception as e:
         path, err = None, repr(e)[:200]
-    if not path: say("   ⚠️ تعثّر الرسم:", err); return 0
+    if not path: say("   ⚠️ تعثّر الرسم:", err); return ("render", str(err)[:140])
     key = f"YS-{day}-pp-" + re.sub(r"[^A-Za-z0-9]", "", str(pp.get("id") or ""))[-12:]
     if a.dry:
         dd = os.environ.get("YT_DRY_OUT") or tempfile.gettempdir(); os.makedirs(dd, exist_ok=True)
         shutil.copy(path, os.path.join(dd, key + ".mp4")); shutil.copy(jpg, os.path.join(dd, key + ".jpg"))
-        say(f"   🧪 جافّ: {key} · {os.path.getsize(path)//1000}KB"); return 1
+        say(f"   🧪 جافّ: {key} · {os.path.getsize(path)//1000}KB"); return None
     cl = api_post("/api/yt/claim", {"key": key, "type": "product", "src_id": "pp:" + str(pp.get("id")), "at": slot["at"]})
     if not cl.get("ok"):
         say("   ⚠️ الخادم ما حجز:", cl.get("why") or cl)
         if cl.get("stop"): raise YtStop(cl.get("why"))
-        return 0
+        return ("claim", str(cl.get("why") or "بلا سبب")[:140])
     try:
         vid, ust = yt_upload(path, cl)
     except Exception as e:
         d = api_post("/api/yt/done", {"key": key, "why": str(e)[:280]}); say("   ⛔ تعذّر الرفع ليوتيوب:", e)
         if (d or {}).get("stop"): raise YtStop("يوتيوب أوقف الرفع لحدّه — الباقي ينتظر مقعدًا")
-        return 0
+        return ("upload", str(e)[:140])
     api_post("/api/yt/done", {"key": key, "video_id": vid})
     yt_keep(key, path)   # 🎞️ WP-1102
     say(f"   ✅ رُفع (السعر بعد الكود · {pp.get('store')}): https://www.youtube.com/shorts/{vid} ({ust}) ← {cl.get('publish_at') or 'الآن'}")
-    return 1
+    return None
 
 def yt_keep(key, path):
     """🎞️ WP-1102 (D-361 · قوله «٢»): نسخةُ الشورت المرفوع تُرسل للخادم فتُحفظ في R2 وتنزل ريلًا في إنستقرام
@@ -561,9 +595,9 @@ def main_youtube(a):
     W, H = 1080, 1920
     if not a.dry:   # 🔑 لا نحجز خانةً بلا مفتاح رفع — نتأكّد قبل الصيد والرسم
         try: yt_token()
-        except Exception as e: say("⛔", e, "— ما أحجز خانةً بلا رفع"); sys.exit(1)
+        except Exception as e: say("⛔", e, "— ما أحجز خانةً بلا رفع"); yt_fail(a, None, "run", "مفتاحُ الرفع: " + str(e)); sys.exit(1)
     st = api("/api/yt/state")
-    if not st.get("ok"): say("⛔ ما وصل حالُ الخادم:", st); sys.exit(1)
+    if not st.get("ok"): say("⛔ ما وصل حالُ الخادم:", st); yt_fail(a, None, "run", "ما وصل حالُ الخادم: " + str(st)[:100]); sys.exit(1)
     if st.get("why"): say("⏸️", st["why"]); return
     free, code = st.get("free") or [], st.get("code") or ""
     if not free: say("✅ لا خانةَ فاضيةَ ليوتيوب في اليومين القادمين — ما في شغل"); return
@@ -603,39 +637,53 @@ def main_youtube(a):
     xq = list(st.get("xvids") or [])   # ▶️ WP-1084: مقاطعُ إكس أوّلًا في خانات المنتج (الأقدمُ أوّلًا)
     if xq: say(f"🐦 مقاطعُ إكس في الطابور: {len(xq)}")
     try:
-        for slot in free[: a.max]:
+        for i, slot in enumerate(free[: a.max]):
             if is_code(slot):
-                made += yt_code_slot(a, slot, code, day, rnd); continue
+                n0 = len(REPORT); up = yt_code_slot(a, slot, code, day, rnd); made += up
+                if not up: yt_fail(a, slot["at"], "other", last_warn(n0))   # 🏭 WP-1889
+                continue
             if slot.get("why"): say("   ", slot["why"])
             if is_pp(slot):
-                if yt_pp_slot(a, slot, slot["pp"], day, rnd): made += 1; continue
+                got_pp = yt_pp_fill(a, slot, day, rnd, free[i + 1:])
+                if got_pp == "done": made += 1; continue
+                if got_pp == "wait": continue
                 say("   ↪️ مقطعُ السعر بعد الكود تعذّر — الخانةُ تاخذ مقطع منتج نون")
             if is_sh(slot):
+                n0 = len(REPORT)
                 if yt_shein_slot(a, slot, slot["sh"], day, rnd): made += 1; continue
-                say("   ↪️ مقطعُ شي إن تعذّر — الخانةُ تاخذ نون")
-            done = False
+                say("   ↪️ مقطعُ شي إن تعذّر — الخانةُ تاخذ نون"); yt_fail(a, slot["at"], "other", "شي إن: " + last_warn(n0))
+            done, nwhy = False, {}   # 🏭 WP-1889: ليش طاحت مقاطعُ نون لهالخانة (سبب ⇒ كم مرّة)
+            no = lambda w: nwhy.__setitem__(w, nwhy.get(w, 0) + 1)
             while xq and not done:
+                n0 = len(REPORT)
                 if yt_xvid_slot(a, slot, xq.pop(0), code, day, rnd): made += 1; done = True
+                else: no("مقطعُ إكس: " + last_warn(n0)[:60])
             while pool and not done:
                 k = pool.pop(0)
                 say(f"▶️ خانة يوتيوب {slot['day']} {slot['hm']} ← النوع «{k['kind']}»")
                 try:
                     cands = [c for c in find_videos(k["kind"], k["q"]) if str(c["id"]) not in used_src and vid_key(c["video"]) not in used_vid]
                 except Exception as e:
-                    say("   ⚠️ تعثّر الصيد:", e); continue
+                    say("   ⚠️ تعثّر الصيد:", e); no("تعثّر الصيد"); continue
+                if not cands: no("نوعٌ بلا فيديو جديد")
                 got = []
                 for c in cands:
                     if scans[0] <= 0: break
                     tmp = tempfile.mkdtemp(prefix="yt")
                     src = os.path.join(tmp, "src.mp4")
-                    if not download(c["video"], src): say("   ⚠️ ما نزل الفيديو"); continue
+                    if not download(c["video"], src): say("   ⚠️ ما نزل الفيديو"); no("الفيديو ما نزل"); continue
                     p = probe(src)
-                    if not p or p[2] < 6: say("   ⚠️ فيديو قصيرٌ أو تالف"); continue
+                    if not p or p[2] < 6:
+                        say("   ⚠️ فيديو قصيرٌ أو تالف"); no("فيديو قصير أو تالف")
+                        if p and not a.dry:   # 🏭 WP-1889: القصيرُ ما يطول ⇒ ما ينفحص كلَّ تشغيل (التالفُ يمكن تنزيلُه انقطع)
+                            try: api_post("/api/yt/clip", {"id": str(c["id"]), "why": f"قصير ({p[2]:.0f}ث)"})
+                            except Exception as e: say("   ⚠️ ما انحفظ حكمُه:", repr(e)[:80])
+                        continue
                     scans[0] -= 1
                     try: clean, share, sample = yt_clean(src, tmp, *p)
-                    except Exception as e: say("   ⚠️ ما انفحصت كتابتُه:", repr(e)[:120]); continue
+                    except Exception as e: say("   ⚠️ ما انفحصت كتابتُه:", repr(e)[:120]); no("ما انفحصت كتابتُه"); continue
                     if not clean:
-                        say(f"   🔤 عليه كتابة ({share:.0%} من لقطاته «{sample}») — ما ينزل")
+                        say(f"   🔤 عليه كتابة ({share:.0%} من لقطاته «{sample}») — ما ينزل"); no("فيديو عليه كتابة")
                         if not a.dry:
                             try: api_post("/api/yt/clip", {"id": str(c["id"]), "why": f"عليه كتابة ({share:.0%})"})
                             except Exception as e: say("   ⚠️ ما انحفظ حكمُه:", repr(e)[:80])
@@ -649,7 +697,7 @@ def main_youtube(a):
                     overlay(png, hook[0], hook[1], k["search"], code, y0=YT_BAND_Y)
                     subprocess.run([sys.executable, os.path.join(HERE, "music.py"), "8.75", str(rnd.randint(1, 10**6)), wav], check=True, capture_output=True)
                     path, err = render_yt(src, png, wav, out, *p)
-                    if not path: say("   ⚠️ تعثّر الرسم:", err); continue
+                    if not path: say("   ⚠️ تعثّر الرسم:", err); no("تعثّر الرسم"); continue
                     key = f"YS-{day}-{k['kind']}-{c['id'][-6:]}"
                     title = hook[0] + " " + hook[1]
                     if a.dry:
@@ -659,6 +707,7 @@ def main_youtube(a):
                     if not cl.get("ok"):
                         say("   ⚠️ الخادم ما حجز:", cl.get("why") or cl)
                         if cl.get("stop"): raise YtStop(cl.get("why"))
+                        yt_fail(a, slot["at"], "noon", cl.get("why") or "الخادم ما حجز")
                         done = True; break
                     try:
                         vid, ust = yt_upload(path, cl)
@@ -666,6 +715,7 @@ def main_youtube(a):
                         d = api_post("/api/yt/done", {"key": key, "why": str(e)[:280]})
                         say("   ⛔ تعذّر الرفع ليوتيوب:", e)
                         if (d or {}).get("stop"): raise YtStop("يوتيوب أوقف الرفع لحدّه — الباقي ينتظر مقعدًا")
+                        yt_fail(a, slot["at"], "upload", str(e))
                         done = True; break
                     api_post("/api/yt/done", {"key": key, "video_id": vid})
                     used_src.add(str(c["id"])); used_vid.add(vid_key(c["video"]))
@@ -673,6 +723,7 @@ def main_youtube(a):
                     say(f"   ✅ رُفع: https://www.youtube.com/shorts/{vid} ({ust}) ← {cl.get('publish_at') or 'الآن'}")
                     made += 1; done = True; break
                 if not done: say(f"   ↪️ «{k['kind']}» بلا فيديو صالح — النوعُ التالي")
+            if not done: yt_fail(a, slot["at"], "noon", " · ".join(f"{w} ({n})" for w, n in sorted(nwhy.items(), key=lambda x: -x[1])[:3]) or "ما بقي نوعٌ يتجرّب")
     except YtStop as e:
         say("⏳", e, "— وقفتُ الدفعة؛ الخاناتُ الباقيةُ فاضيةٌ والخادمُ يوقظني حين يتحرّر مقعد")
     say(f"🏁 يوتيوب: رُفع {made} من {min(len(free), a.max)}")
