@@ -30,6 +30,7 @@ PAL = {
     "cap": ((66, 88, 140), (16, 30, 66)),
     "sea": ((38, 196, 204), (8, 104, 146)),
     "nature": ((104, 182, 122), (24, 96, 62)),
+    "alt": ((236, 150, 84), (142, 66, 20)),   # 🛬 WP-1867: المطار الأرخص
     "drop": ((238, 112, 92), (150, 30, 46)),
 }
 K = 2
@@ -185,11 +186,13 @@ def render_fd(it):
             if mid: T(mx, y + 30, mid, True, 19, (255, 236, 190) if r.get("was") else WHITE, mw=max(40, TW - 150), mn=12)
             else:
                 for kk in range(-30, 36, 12): d.line(((mx + kk) * K, (y + 22) * K, (mx + kk + 6) * K, (y + 22) * K), fill=(170, 190, 220), width=2 * K)
-            T(mx, y + SB + (TH - SB) * 0.40, r.get("dest") or "", True, int(40 * min(1, sc + 0.1)), CH, mw=TW - 24, mn=20)
-            dy = y + SB + (TH - SB) * 0.56
+            sub = r.get("sub") or ""   # 🗓️ WP-1867: سعرُ الموسم الجاي سطرٌ ثالث ⇒ الاسمُ والسعرُ يطلعون شوي
+            T(mx, y + SB + (TH - SB) * (0.27 if sub else 0.40), r.get("dest") or "", True, int((32 if sub else 40) * min(1, sc + 0.1)), CH, mw=TW - 24, mn=20)
+            dy = y + SB + (TH - SB) * (0.37 if sub else 0.56)
             for xx in range(int(x0 + 16), int(x1 - 16), 14): d.line((xx * K, dy * K, (xx + 7) * K, dy * K), fill=LINE, width=2 * K)
             for cx in (x0, x1): d.ellipse(((cx - 10) * K, (dy - 10) * K, (cx + 10) * K, (dy + 10) * K), fill=WW)
-            T(mx, y + TH - 16 * sc - 4, r.get("price") or "", True, int(34 * min(1, sc + 0.1)), GD, mw=TW - 24, mn=18)
+            T(mx, y + (SB + (TH - SB) * 0.63 if sub else TH - 16 * sc - 4), r.get("price") or "", True, int((28 if sub else 34) * min(1, sc + 0.1)), GD, mw=TW - 24, mn=18)
+            if sub: T(mx, y + TH - 11 * sc, sub, True, int(23 * min(1, sc + 0.1)), NAVY, mw=TW - 24, mn=16)
         y += TH + VG
     T(540, 1286, it.get("foot") or "", False, 28, GR, mw=900, mn=20)
     d.text((540 * K, 1326 * K), "awalbawal.com", font=_f(False, 24), fill=GR, anchor="ms")
