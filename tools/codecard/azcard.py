@@ -1266,6 +1266,55 @@ INSPECT_JS = """(H) => {
 }"""
 
 
+# 🧮 ═══ WP-1870 — «احسبها صح… وفّر صح» (sz1): قسمان (الصغيرة أوفر · الكبيرة أوفر)، والأوفرُ بصورته وشريطه الأخضر ═══
+CSS_SZ = """
+@font-face{font-family:Plex;src:url('%s');font-weight:400}
+@font-face{font-family:Plex;src:url('%s');font-weight:700}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:%dpx;height:%dpx;overflow:hidden}
+body{background:#eef1f6;font-family:Plex,sans-serif;color:#18233a;padding:18px 22px 12px;display:flex;flex-direction:column}
+.top{display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:26px;font-weight:700} .logo b{color:#e8590c;margin-left:8px}
+.pill{background:#e8590c;color:#fff;border-radius:40px;padding:3px 24px;font-size:25px;font-weight:700}
+h1{font-size:54px;font-weight:700;line-height:1.3;text-align:center;margin:-10px 0 4px;white-space:nowrap} h1 .g{color:#13795b}
+.sec{flex:1;min-height:0;display:flex;flex-direction:column;margin-bottom:10px}
+.bar{border-radius:14px;color:#fff;font-size:33px;font-weight:700;line-height:1.3;text-align:center;padding:0 0 4px;margin-bottom:8px}
+.s .bar{background:#1f4e8c} .b .bar{background:#b4470a}
+.row{flex:1;min-height:0;display:grid;gap:12px}
+.card{background:#fff;border:2px solid #d6dce8;border-radius:22px;overflow:hidden;display:flex;flex-direction:column;min-height:0;min-width:0;text-align:center}
+.pic{flex:1;min-height:0;margin:10px 10px 4px;display:flex;align-items:center;justify-content:center}
+.pic img{width:100%%;height:100%%;object-fit:contain;display:block}
+.nm{font-size:27px;font-weight:700;line-height:1.45;white-space:nowrap;overflow:hidden;margin:0 8px}
+.no{font-size:22px;line-height:1.3;white-space:nowrap;color:#8a3b3b;margin:0 8px;padding-bottom:6px}
+.ok{background:#13795b;color:#fff;padding:3px 6px 8px}
+.ok .t{font-size:28px;font-weight:700;line-height:1.25;white-space:nowrap} .ok .u{font-size:25px;line-height:1.1;white-space:nowrap} .ok b{font-size:42px;margin:0 4px}
+.foot{display:flex;justify-content:space-between;font-size:21px;color:#55607a} .foot b{color:#18233a}
+""" % (F400, F700, W, H)
+SZ_FIT_JS = """() => { for (const e of document.querySelectorAll('.no,.ok .t,.ok .u')) {
+  let s = parseFloat(getComputedStyle(e).fontSize); const lo = s * 0.72;
+  while (e.scrollWidth > e.clientWidth + 1 && s > lo) { s -= 1; e.style.fontSize = s + 'px'; } } }"""
+# السطرُ اللي ما دخل حتى بعد التصغير ⇒ عيبٌ يوقف الصفحة (سعرٌ مقصوص = مقارنةٌ غلط)
+SZ_OVER_JS = """() => [...document.querySelectorAll('.no,.ok .t,.ok .u')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => 'سطر السعر أعرض من بطاقته «' + e.textContent.trim().slice(0, 34) + '»')"""
+
+
+def size_html(it, pg):
+    e = lambda x: html.escape(str(x or ""))
+    out = ""
+    for side, title in (("s", "📉 الصغيرة أوفر"), ("b", "📈 الكبيرة أوفر")):   # نفسُ ترتيب القائمة ⇒ رقمُ البطاقة = رقمُ المنتج عند الخادم
+        ps = [p for p in pg["items"] if p.get("side") == side]
+        if not ps: continue
+        out += '<div class="sec %s"><div class="bar">%s</div><div class="row" style="grid-template-columns:repeat(%d,minmax(0,1fr))">' % (side, title, len(ps))
+        for p in ps:
+            out += ('<div class="card" data-pf="%s"><div class="pic">%s</div><div class="nm">%s</div><div class="no">✗ %s · %s</div>'
+                    '<div class="ok"><div class="t">✓ %s</div><div class="u">%s<b><bdi>%s</bdi></b>%s</div></div></div>') % (
+                    p.get("pf", 1), '<img src="%s">' % e(p["img"]) if p.get("img") else "", e(p["name"]), e(p["lose"]), e(p["lose_u"]), e(p["win"]), e(p["the"]), e(p["v"]), e(p["cur"]))
+        out += "</div></div>"
+    a, _, b = str(it.get("hl") or "").partition("… ")
+    return ('<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><style>' + CSS_SZ + '</style></head><body><div class="top"><div class="logo"><b>●</b>العروض أول بأول</div><div class="pill">'
+            + e(it.get("store")) + '</div></div><h1>' + e(a) + '… <span class="g">' + e(b) + '</span></h1>' + out + '<div class="foot"><span>' + e(it.get("foot"))
+            + '</span><b><bdi dir="ltr">@awalbawal_sa</bdi></b></div></body></html>')
+
+
 def render_az(it, scale=2):
     """كلُّ صفحة ⇒ JPEG 2160×2700 بالضبط. يعيد [(page, jpg, broken_imgs, issues, small)] — issues قائمةُ عيوبٍ بالعربي (WP-973)، فاضيةٌ = سليمة
     · small أرقامُ بطاقات المنتجات الصغيرة فعلًا (WP-1208)."""
@@ -1277,6 +1326,7 @@ def render_az(it, scale=2):
         pgw = b.new_page(viewport={"width": W, "height": H}, device_scale_factor=scale, user_agent=IMG_UA)   # 🖼️ WP-1210 (أ): لا «HeadlessChrome»
         guide = it.get("layout") in GD_CSS   # 📗 WP-1207: gd1 (علي إكسبريس) · gd2 (أمازون) — بطاقةُ الدليل نفسُها
         mx = it.get("layout") == "mx1"   # 🖼️ WP-1005: بطاقةُ المخلوطة — شعاراتٌ لا صورُ منتجات
+        sz = it.get("layout") == "sz1"   # 🧮 WP-1870: «احسبها صح»
         so = it.get("layout") == "so1"   # 🖼️ WP-1315: متجرُ اليوم بعروضه — بلا صور
         if guide: prep_guide_imgs(it)   # 🖼️ WP-991: أنظفُ صورةٍ من معرض كلِّ موديل
         elif mx: prep_mx_logos(it)      # 🏷️ WP-1005: الشعاراتُ مقصوصةُ الحواف · الأيقوناتُ الصغيرة تُتخطّى
@@ -1290,6 +1340,7 @@ def render_az(it, scale=2):
             path = os.path.join(HERE, "_azcard_%d.html" % pg["page"])
             # ➕ WP-995: بطاقةُ المرافق بقالبها (cp1)
             html_ = mix_html(it, pg) if mx else ((so_text_html(it, pg) if it.get("_text") else offers_html(it, pg)) if so else (comp_html(it, pg) if it.get("layout") == "cp1" else (guide_html(it, pg) if guide else page_html(it, pg))))
+            if sz: html_ = size_html(it, pg)   # 🧮 WP-1870
             open(path, "w", encoding="utf-8").write(html_)
             pgw.goto("file://" + path, wait_until="networkidle", timeout=60000)
             pgw.wait_for_timeout(700)
@@ -1301,16 +1352,18 @@ def render_az(it, scale=2):
             broken = pgw.evaluate("[...document.images].filter(i=>!i.complete||!i.naturalWidth).length")
             pgw.evaluate(FIT_JS, FIT_MIN)
             lp = None
-            if not guide and it.get("layout") not in ("cp1", "mx1") and not (so and it.get("_text")):   # 🖼️ WP-1569: النصّيُّ بلا صور ⇒ لا «فوق أو جنب» ولا «صورة صغيرة»
+            if not guide and it.get("layout") not in ("cp1", "mx1") and not sz and not (so and it.get("_text")):   # 🖼️ WP-1569: النصّيُّ بلا صور ⇒ لا «فوق أو جنب» ولا «صورة صغيرة»
                 lp = pgw.evaluate(LAYOUT_PICK_JS)
                 print("   📐 صفحة", pg["page"], "⇐ الصورة", "جنب" if lp["mode"] == "ph" else "فوق", ("· تضييق " + lp["t"]) if lp["t"] else "", "· مساحة المنتج: فوق", lp["pv"], "· جنب", lp["ph"], "· أصغر بطاقة", lp["min"])
             pgw.evaluate(CARDS_FIT_JS)
             nf = pgw.evaluate(NAME_FIT_JS, NAME_FIT_MIN)   # ✂️ WP-1226: الاسمُ يصغر لين يدخل — لا «…»
+            if sz: pgw.evaluate(SZ_FIT_JS)   # 🧮 WP-1870: وسطرُ السعر يصغر لين يدخل
             if nf: print("   🔡 صفحة", pg["page"], "⇐ أسماء صغُر خطّها:", " · ".join(nf))
             over = pgw.evaluate(INSPECT_JS, H)
             # 🖼️ WP-1004: حارسُ «صورة صغيرة» ⇒ عيبٌ يوقف الصفحة · 🖼️ WP-1015: يُقاس بعد التضييق (ما يراه القارئ) وبالمساحة **والامتلاء** معًا
             small = []   # 🖼️ WP-1208: أرقامُ البطاقات (بترتيب منتجات الصفحة) اللي منتجُها صغيرٌ فعلًا — الخادمُ يبدّلها
-            if lp or it.get("layout") == "cp1":   # 🖼️ WP-1363: بطاقةُ المرافق يحرسها «صورة صغيرة» كالتجميعات (كانت بلا حارس)
+            if sz: over = list(over) + pgw.evaluate(SZ_OVER_JS)
+            if lp or it.get("layout") == "cp1" or sz:   # 🖼️ WP-1363: بطاقةُ المرافق يحرسها «صورة صغيرة» كالتجميعات (كانت بلا حارس)
                 for x in pic_small(pgw.evaluate(PIC_FILL_JS)):
                     over = list(over) + [x["why"]]; small.append(x["i"])
             # 🖼️ WP-1210 (ب): صورةٌ ما نزلت ⇒ عيبٌ يوقف الصفحة ورقمُ بطاقتها مع «الصغيرة» (الخادمُ يبدّلها بنفس الباب)
