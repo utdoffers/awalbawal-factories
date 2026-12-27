@@ -1,0 +1,112 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>خلطات المقاطع</title><style>
+/* 🎬🔀 WP-1894 — رسمُ خلطات المقاطع: القصّةُ والجوُّ والنهاية من الخادم (lib/ytmix.js) — لا كلمةَ سعرٍ أو كودٍ من هنا */
+@font-face{font-family:P;font-weight:400;src:url(../fonts/plexfull-400.ttf)}@font-face{font-family:P;font-weight:700;src:url(../fonts/plexfull-700.ttf)}@font-face{font-family:L;src:url(../fonts/lalezar.ttf)}
+*{box-sizing:border-box;margin:0}html,body{margin:0;overflow:hidden}#st{width:1080px;height:1920px;overflow:hidden;contain:strict;position:absolute;left:0;top:0;font:400 60px/1.2 L,"Noto Color Emoji";color:var(--ink);background:var(--bg)}
+.kraft{--bg:#c79a68;--ink:#2b1a0c;--name:#9c1c08;--card:#fff8ec;--ci:#2b1a0c;--acc:#d5361f;--ai:#fff;--good:#0b6b5f}
+.shelf{--bg:radial-gradient(900px 900px at 50% 40%,#7a4a22,#2a1409 78%);--ink:#ffe9c4;--name:#ffd77a;--card:#fff;--ci:#2a1409;--acc:#ffd77a;--ai:#2a1409;--good:#0b6b5f}
+.mint{--bg:#bfe3df;--ink:#16302e;--name:#0b6b5f;--card:#fff;--ci:#1d2b2a;--acc:#d5361f;--ai:#fff;--good:#0b6b5f}
+.chat{--bg:#e8e2f7;--ink:#1c1533;--name:#ffd23e;--card:#fff;--ci:#1c1533;--acc:#ffd23e;--ai:#1c1533;--good:#0b6b5f}
+.chalk{--bg:#22382f;--ink:#f4f1e6;--name:#ffe27a;--card:#fff;--ci:#22382f;--acc:#ffe27a;--ai:#22382f;--good:#0b6b5f}
+.a{position:absolute}.c{left:50px;right:50px;text-align:center}.w{white-space:nowrap}
+.k{background:var(--card);color:var(--ci);box-shadow:0 14px 34px #0005}
+.code{display:inline-block;direction:ltr;background:var(--acc);color:var(--ai);border-radius:18px;padding:0 34px;line-height:1.3}
+.ph{overflow:hidden;background:#fff}.ph img{width:100%;height:100%;object-fit:contain;display:block;position:relative}.ph .bl{position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(24px)}
+#name{left:60px;top:44px;font-size:88px;line-height:110px;color:var(--name);transform-origin:0 50%}
+#br{right:56px;top:64px;display:flex;align-items:center;gap:12px;font:700 36px P}#br img{width:44px}
+#foot{top:1640px;font:400 32px P;opacity:.85}
+.chalk .t{filter:url(#rough)}
+s{text-decoration-thickness:8px;text-decoration-color:var(--acc)}
+.bb{max-width:800px;padding:20px 38px 24px;border-radius:44px;font-size:60px;line-height:1.35;box-shadow:0 6px 16px #0003}
+</style><body><div id="st"></div><svg width="0" height="0" class="a"><filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".55" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="6" result="d"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 -5 3.7" result="m"/><feComposite in="d" in2="m" operator="in"/></filter></svg>
+<script>
+const DUR=13,cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),P=(t,a,d=.4)=>cl((t-a)/d),eo=x=>1-(1-x)**3,ei=x=>x*x*(3-2*x),mix=(a,b,k)=>a+(b-a)*k,bk=x=>x<=0?0:x>=1?1:1+2.7*(x-1)**3+1.7*(x-1)**2;
+const money=x=>(Math.round(x*100)/100).toLocaleString("en-US",{maximumFractionDigits:2});
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let D,acts=[],snd=[];
+const el=(cls,css,html="",par=document.getElementById("st"))=>{const e=document.createElement("div");e.className="a "+cls;e.style.cssText=css;e.innerHTML=html;par.append(e);return e};
+const S=(e,o,tr)=>{e.style.opacity=o;if(tr!=null)e.style.transform=tr};
+/* يصغّر الخطّ لين يوسع المكان (عرضٌ وارتفاع) */
+const fit=(e,w,h,lo=30)=>{let z=parseFloat(getComputedStyle(e).fontSize);while(z>lo&&(e.scrollWidth>w+1||e.scrollHeight>h+1)){z-=2;e.style.fontSize=z+"px"}return e};
+const line=(top,z,html,h=1.35,css="")=>fit(el("c t w",`top:${top}px;font-size:${z}px;line-height:${h};${css}`,html),980,z*h+4);
+const sfx=(t,k,g=.15,d=0)=>snd.push([t,k,g,d]);
+const show=(e,a,d=.35,dy=60)=>acts.push(t=>{const k=bk(P(t,a,d));S(e,cl(k*2),`translateY(${(1-k)*dy}px)`)});
+/* خلفيّةُ الصورة: بيضاء ⇒ بياضٌ نظيف · حقيقيّة ⇒ امتدادٌ مغبّش منها */
+const pic=it=>(Math.min(...(it.bg||"255").match(/\d+/g))<240?`<img class="bl" src="${it.img}">`:"")+`<img src="${it.img}">`;
+/* 🖼️ بطاقةُ الصورة واسمُ المنتج تحتها */
+function photo(it,x,y,w,h,rot=-2,cap=true){const e=el("k",`left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:14px`),ch=cap?92:0;
+ el("ph",`left:18px;top:18px;right:18px;bottom:${18+ch}px;background:${it.bg||"#fff"}`,pic(it),e);
+ if(cap)fit(el("",`left:24px;right:24px;bottom:8px;height:${ch-4}px;line-height:1.08;display:flex;align-items:center;justify-content:center;text-align:center;font-size:52px;overflow:hidden`,`<span>${esc(it.title)}</span>`,e),w-48,ch-4,28);
+ acts.push(t=>{const k=t<.35?mix(.93,1,eo(P(t+.1,0,.4))):1;e.style.transform=`rotate(${rot+Math.sin(t*1.5)*.7}deg) scale(${k*(1+.0022*t)})`});sfx(.05,"thud",.25);return e}
+const code=z=>`<b class="code" style="font-weight:400;font-size:${z}em">${esc(D.code)}</b>`;
+const count=(t,a,from,to,d=.9)=>{const u=P(t,a,d);return money(u<1?Math.round(mix(from,to,eo(u))*100)/100:to)};
+/* 🏁 الكشفُ الأخير: السعرُ بالكود */
+function reveal(a,y=1140){const it=D.items[0],b=el("","left:0;top:0;width:1080px;height:0");
+ const top=el("c t w",`top:${y}px;font-size:60px`,it.was?`كان ${money(it.was)} · والحين ${money(it.price)}`:`الحين ${money(it.price)} ريال`,b);
+ const pr=el("c t w",`top:${y+72}px;font-size:176px;line-height:1.15`,money(it.after)+" ريال",b);fit(pr,980,210);
+ const cd=el("c w",`top:${y+300}px;font-size:84px`,"بكود "+code(1.1),b);fit(cd,980,140);
+ acts.push(t=>{S(b,P(t,a,.2));if(D.end=="spin")pr.textContent=count(t,a+.1,it.price,it.after,1.2)+" ريال";pr.style.transform=`scale(${1+.1*Math.exp(-Math.max(0,t-a-(D.end=="spin"?1.3:.1))*6)*(t>a)})`});sfx(a+.1,"ding",.12);return{pr,cd}}
+/* 🔚 النهايات الأربع */
+function ending(o){const a=10.4;
+ if(D.end=="code"&&o.cd){sfx(a,"pop",.16);acts.push(t=>{o.cd.style.transform=`scale(${1+.14*bk(P(t,a,.35))+(t>a+.4?.02*Math.sin((t-a)*7):0)})`})}
+ if(D.end=="stamp"){const e=el("w",`left:${o.sx||120}px;top:${o.sy||930}px;border:13px solid #d5361f;color:#d5361f;background:#fffd;border-radius:28px;padding:0 44px 6px;font-size:112px;line-height:1.3;z-index:8`,esc(D.end_text));sfx(a+.2,"thud",.4);acts.push(t=>{const k=P(t,a,.22);S(e,k>0?1:0,`rotate(-9deg) scale(${mix(2.6,1,ei(k))})`)})}
+ if(D.end=="ask"){const e=fit(el("c t w"+(D.H?"":" k"),"top:205px;height:150px;line-height:150px;font-size:118px;border-radius:40px;z-index:7",esc(D.end_text)),980,150);sfx(a,"pop",.15);acts.push(t=>{const k=P(t,a,.3);S(e,k,`scale(${.7+.3*bk(k)})`);if(D.H)D.H.style.opacity=1-P(t,a-.15,.15)})}
+ if(D.end=="spin"&&o.pr){sfx(a,"pop",.12);acts.push(t=>{if(t>a)o.pr.style.transform=`scale(${1+.05*Math.abs(Math.sin((t-a)*4))*(o.z?.5:1)})`})}}
+const head=()=>{const e=fit(el("c t w","top:180px;height:200px;line-height:200px;font-size:156px",esc(D.head)),980,200);acts.push(t=>{e.style.transform=`scale(${t<.3?.88+.12*eo(P(t+.12,0,.35)):1+.02*Math.sin(t*4.5)*(t<3)})`});return D.H=e};
+const ST={
+pick(){head();const A=[];D.items.forEach((it,i)=>{const y=400+i*440,e=el("k",`left:60px;top:${y}px;width:960px;height:415px;border-radius:18px${i?";background:#f3d34a;color:#2b1a0c":""}`);
+  el("ph",`left:20px;top:20px;width:440px;height:375px;border-radius:10px;background:${it.bg||"#fff"}`,pic(it),e);
+  el("",`right:26px;top:4px;font-size:110px;line-height:1.2`,i+1,e);fit(el("",`right:110px;left:480px;top:22px;height:130px;font-size:50px;line-height:1.25;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden`,`<span>${esc(it.title)}</span>`,e),400,132,30);
+  const p=el("w",`right:20px;left:480px;top:170px;text-align:center;font-size:88px;line-height:1.3`,"",e),q=el("w",`right:20px;left:480px;top:300px;text-align:center;font-size:52px`,"",e);A.push([e,p]);
+  const s=i*.4;sfx(.05+s,"thud",.25);sfx(3+s,"tap",.14);sfx(8+s,"ding",.09);
+  acts.push(t=>{const k=t<0?0:bk(P(t+.28-s,0,.4)),vote=t>1.4&&t<3?Math.floor((t-1.4)/.4)%2:t>10.8?Math.floor((t-10.8)/.6)%2:-1;
+   S(e,1,`translateX(${(1-k)*(i?-1100:1100)}px) rotate(${(i?1.4:-1.6)}deg) scale(${vote==i?1.035:1})`);
+   const v=t<3+s?"":t<5.2+s?(it.was?money(it.was):money(it.price)):t<8+s?money(it.price):money(it.after);
+   p.innerHTML=v&&(it.was&&t>=4.7+s&&t<5.2+s?`<s>${v}</s>`:v)+(v?" ريال":"");p.style.color=t>=8+s?(i?"#9c1c08":"#0b6b5f"):"";p.style.transform=`scale(${1+.12*Math.exp(-Math.max(0,t-8-s)*6)*(t>=8+s)})`;
+   q.textContent=t<3+s?"":t<5.2+s&&it.was?"قبل":t<8+s?"الحين":"بالكود"})});
+  const cd=el("c w","top:1320px;font-size:96px","بكود "+code(1.2));show(cd,6.9);sfx(6.9,"pop",.16);ending({cd,sx:330,sy:1455})},
+guess(){head();photo(D.items[0],210,400,660,660);const N=D.guess.length,O=D.guess.map((v,i)=>el("w",`left:140px;right:140px;top:${1110+i*165}px;height:145px;line-height:138px;border-radius:30px;text-align:center;font-size:86px;border:4px solid var(--ink);background:#8883`,money(v)+" ريال"));
+  const n=el("k",`left:760px;top:385px;width:180px;height:180px;border-radius:50%;background:#d5361f;color:#fff;text-align:center;font-size:130px;line-height:180px;z-index:6`);
+  O.forEach((e,i)=>{sfx(.15+i*.3,"tap",.12);acts.push(t=>{const k=bk(P(t+.2,.15+i*.3,.35)),x=[5.6,6.4][i]??99,d=ei(P(t,x+.15,.5)),win=i==N-1&&t>7,pk=t>1.6&&t<5.4&&Math.floor((t-1.6)/.5)%N==i;
+   S(e,cl(k*2)*(1-d)*(i==N-1?1-P(t,7.9,.2):1),`translate(${(1-k)*(i%2?-900:900)}px,${d*420}px) rotate(${d*(i%2?-22:22)}deg) scale(${win?1+.05*Math.sin((t-7)*14):pk?1.04:1})`);e.style.background=win?"#1f8a4c":t>x?"#d5361f":pk?"#8887":"#8883";e.style.color=win||t>x?"#fff":""})});
+  [2.4,3.4,4.4].forEach(x=>sfx(x,"tap",.22));sfx(5.7,"thud",.22);sfx(6.5,"thud",.22);sfx(7,"ding",.1);
+  acts.push(t=>{const v=t<2.4?0:t<3.4?3:t<4.4?2:t<5.4?1:0;n.textContent=v||"";S(n,v?1:0,`scale(${v?1+.35*Math.exp(-((t-2.4)%1)*7):0})`)});ending({...reveal(8.1),sx:110,sy:930})},
+bill(){head();const it=D.items[0];photo(it,240,395,600,560,-1.5);el("",`left:110px;top:985px;width:860px;height:40px;border-radius:20px;background:var(--ink)`);
+  const R=[[esc("السعر"),money(it.was||it.price),""],...(it.was?[["تخفيض المتجر","−"+money(it.was-it.price),"#0b6b5f"]]:[]),[`كود الخصم <b dir="ltr" style="font-weight:700">${esc(D.code)}</b>`,"✓","#d5361f"]],H=120+R.length*88+190;
+  const r=el("k",`left:160px;top:1005px;width:760px;height:${H}px;background:#fff;color:#222;font-family:P;font-weight:700`);el("c",`top:18px;font:400 62px L`,"الفاتورة",r);
+  const row=(y,a,b,c,z=46,f="")=>el("w",`left:46px;right:46px;top:${y}px;display:flex;justify-content:space-between;font-size:${z}px;color:${c||"#222"};${f}`,`<span>${a}</span><span>${b}</span>`,r);
+  const rows=R.map((x,i)=>row(118+i*88,...x)),cy=118+R.length*88;el("",`left:46px;right:46px;top:${cy}px;height:4px;background:repeating-linear-gradient(90deg,#999 0 16px,#0000 16px 30px)`,"",r);
+  const tot=row(cy+22,"المجموع","","#222",84,"font-family:L;font-weight:400"),v=tot.lastChild;const T=[1.2,...R.map((_,i)=>2.3+i*1.4),7],hs=[100,...R.map((_,i)=>195+i*88),H];T.forEach(x=>sfx(x,"print",.1,.55));sfx(8.4,"ding",.1);
+  acts.push(t=>{let h=0,p=0;T.forEach((x,i)=>{h+=(hs[i]-p)*Math.floor(P(t,x,.55)*9)/9;p=hs[i]});r.style.clipPath=`inset(0 -40px ${H-h}px -40px)`;r.style.opacity=h?1:0;v.textContent=(t<7.6?money(it.price):count(t,7.6,it.price,it.after,.8))+" ريال";tot.style.color=t>8.4?"#0b6b5f":"#222"});
+  const cd=rows[rows.length-1];cd.style.transformOrigin="50% 50%";ending({cd:cd,pr:tot,sx:90,sy:790,z:.025})},
+chat(){const it=D.items[0],band=170,B=el("",`left:0;right:0;top:${band}px;bottom:0;overflow:hidden`),L=el("","left:0;right:0;top:0;height:3000px","",B);
+  const M=[[-.3,0,esc(D.head)],[1,0,`<img src="${it.img}" style="width:440px;height:400px;object-fit:contain;background:${it.bg||"#fff"};display:block;border-radius:24px"><span style="display:block;max-width:440px;font-size:42px;margin-top:8px">${esc(it.title)}</span>`,1],[2.3,1,"حلو! بكم؟"],...(it.was?[[3.6,0,`كان بـ <s>${money(it.was)}</s>`],[4.8,1,"غالي 😅"]]:[]),[it.was?6:3.8,0,`الحين بـ ${money(it.price)}`],[7.3,0,`لا تدفع كذا، اكتب ${code(1)}`],[8.8,1,`صار ${money(it.after)}! 😍`]];let y=40;
+  const E=M.map(m=>{const e=el("bb",`top:${y}px;${m[1]?"right:50px;background:#5b3df0;color:#fff;border-bottom-right-radius:10px;transform-origin:100% 100%":"left:50px;background:#fff;color:#1c1533;border-bottom-left-radius:10px;transform-origin:0 100%"}${m[3]?";padding:18px":""}`,m[2],L);const h=e.offsetHeight;m.y=y;m.h=h;y+=h+30;sfx(Math.max(.02,m[0]),"pop",.15);return e});
+  const W=M.map((m,i)=>!m[1]&&i?el("bb",`top:${m.y}px;left:50px;background:#fff;color:#8a80ad;width:200px`,"",L):null),lim=1370;
+  const f=el("k c",`left:70px;right:70px;top:1180px;border-radius:46px;padding:24px 0 30px;background:var(--acc);color:var(--ai)`),pr=document.createElement("p"),cd=document.createElement("p");pr.style.cssText="font-size:160px;line-height:1.15";cd.style.cssText="font-size:74px";pr.textContent=money(it.after)+" ريال";cd.innerHTML=`كود الخصم: <b class="code" style="font-weight:400;background:var(--ai);color:var(--acc)">${esc(D.code)}</b>`;f.append(pr,cd);sfx(9.8,"ding",.1);
+  acts.push(t=>{let sc=0;M.forEach((m,i)=>{const k=P(t,m[0],.28);S(E[i],k>0?1:0,`scale(${bk(k)||.01})`);if(k>0)sc=mix(sc,Math.max(0,m.y+m.h-lim),ei(P(t,m[0],.35)));if(W[i]){const on=t>m[0]-.55&&t<m[0];W[i].style.opacity=on?1:0;W[i].textContent="• • •".slice(0,1+2*(Math.floor((t-m[0]+.55)/.18)%3))}});
+   sc+=Math.max(0,y-sc-970)*ei(P(t,9.6,.4));L.style.transform=`translateY(${-sc}px)`;const k=bk(P(t,9.7,.4));S(f,P(t,9.7,.12),`translateY(${(1-k)*500}px)`);if(D.end=="spin")pr.textContent=count(t,9.8,it.price,it.after,1)+" ريال"});
+  D.foot+=" · محادثة تمثيلية";ending({cd,pr,sx:360,sy:1000})},
+budget(){head();const it=D.items[0];photo(it,210,400,660,560,-3);
+  const wr=(e,a,d)=>{sfx(a,"pen",.08,d);acts.push(t=>{e.style.clipPath=`inset(-10% ${0}% -10% ${(1-P(t,a,d))*100}%)`})};
+  if(it.was){const e=line(1000,92,`<s>كان ${money(it.was)}</s>`);wr(e,1.8,.7)}
+  wr(line(it.was?1115:1050,92,`الحين ${money(it.price)} ريال`),3.3,.7);
+  const cd=line(1230,92,"وبكود "+code(1.1));wr(cd,4.9,.9);const pr=line(1365,150,money(it.after)+" ريال",1.2);wr(pr,6.4,.7);
+  wr(line(1550,70,`ويبقى لك من الـ${money(D.budget)}: ${money(D.budget-it.after)} ريال`),8.4,1);sfx(7.2,"ding",.08);
+  if(D.end=="spin")acts.push(t=>{if(t>10.4)pr.textContent=count(t,10.4,it.price,it.after,.9)+" ريال"});ending({cd,pr,sx:110,sy:840})},
+tags(){head();const it=D.items[0];photo(it,210,400,660,640);const G=[...(it.was?[["قبل",it.was,1.5,"#fff","#555",1]]:[]),["الحين",it.price,3.6,"#fff","#1d2b2a",0],["بالكود",it.after,6.6,"#1f8a4c","#fff",0]];let pr;
+  G.forEach(([n,v,a,b,c,x],i)=>{const y=1080+(i+(it.was?0:.5))*150,e=el("k w",`left:150px;right:150px;top:${y}px;height:134px;line-height:128px;border-radius:26px 90px 90px 26px;background:${b};color:${c};font-size:84px;padding:0 44px 0 70px;display:flex;justify-content:space-between`,`<span style="font-size:62px">${n}</span><span>${money(v)} ريال</span>`);const m=e.lastChild;sfx(a+.2,"thud",.28);
+   const ln=x?el("",`left:60px;right:300px;top:64px;height:9px;background:#d5361f;transform-origin:100% 50%`,"",e):null;if(ln)sfx(a+1.1,"pen",.08,.3);
+   acts.push(t=>{const k=P(t,a,.35);S(e,k>0?1:0,`translateY(${-(1-ei(k))*500}px) rotate(${(i%2?1:-1)*(1.2+5*Math.exp(-Math.max(0,t-a-.3)*5)*Math.sin((t-a)*16)*(t>a+.3))}deg)`);if(ln)ln.style.transform=`scaleX(${ei(P(t,a+1.1,.3))})`});if(i==G.length-1){pr=m;if(D.end=="spin")acts.push(t=>{m.textContent=count(t,a+.4,it.price,it.after,1)+" ريال"})}});
+  pr.style.display="inline-block";const cd=el("c w","top:1530px;font-size:66px","بكود "+code(1.1));show(cd,5.4);sfx(5.4,"pop",.15);ending({cd,pr,sx:90,sy:820})}};
+window.init=async d=>{D=d;document.getElementById("st").className=D.mood;
+ if(D.mood=="kraft")el("","inset:0",`<svg width="1080" height="1920"><filter id="tex"><feTurbulence type="fractalNoise" baseFrequency=".035 .5" numOctaves="3" seed="8"/><feColorMatrix values="0 0 0 0 .3 0 0 0 0 .17 0 0 0 0 .06 0 0 0 .55 -.12"/></filter><rect width="1080" height="1920" filter="url(#tex)"/></svg>`);
+ if(D.mood=="shelf")el("","left:0;right:0;top:1060px;height:34px;background:linear-gradient(#a8692f,#5d3414);box-shadow:0 30px 60px #0008");
+ if(D.mood=="chalk")el("","inset:0;border:30px solid #7a4d28;box-shadow:inset 0 0 120px #0008");
+ if(D.mood=="chat")el("","left:0;right:0;top:0;height:170px;background:#5b3df0");
+ await Promise.all(["700 40px P","400 40px P","40px L"].map(f=>document.fonts.load(f,"أ1A")));
+ const nm=el("w t","",esc(D.store));nm.id="name";fit(nm,700,112,44);const br=el("w",D.mood=="chat"?"color:#fff":"",'<img src="logo.svg"><span>أول بأول</span>');br.id="br";
+ ST[D.story]();const f=el("c w","",esc(D.foot));f.id="foot";document.getElementById("st").append(nm,br);
+ acts.push(t=>{const k=t-8.6;nm.style.transform=`scale(${1+(k>0?.08*Math.exp(-k*2)*Math.abs(Math.sin(k*7)):0)})`;f.style.opacity=.85*P(t,8.8)});
+ await Promise.all([...document.images].map(i=>i.decode()));render(0);return{dur:DUR,sounds:snd}};
+window.render=t=>{for(const f of acts)f(t)};
+</script></body></html>

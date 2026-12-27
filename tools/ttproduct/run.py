@@ -536,6 +536,23 @@ def yt_pp_fill(a, slot, day, rnd, later):
         if pp: say("   🔁 منتجٌ ثاني للخانة")
     return "noon"
 
+def yt_mix(card, img, out, jpg, tmp):
+    """🎬🔀 WP-1894: يرسم خلطةَ الخادم (lib/ytmix.js) ⇒ (المسار، مفتاحُها، None) · وإن تعذّر ⇒ (None، None، السبب)."""
+    try:
+        sys.path.insert(0, os.path.join(HERE, "mix")); import mix
+        def prep(p):
+            from PIL import Image
+            im = flat_white(Image.open(p)); bg = pp_edge(im); im = pp_trim(im, bg); im.thumbnail((1100, 1100)); return im, bg
+        fs = [img]
+        for i, it in enumerate(card["items"][1:]):
+            f = os.path.join(tmp, f"p{i + 2}.jpg")
+            if not download_img(it.get("img") or "", f): return None, None, "صورةُ المنتج الثاني: " + IMG_WHY[0]
+            fs.append(f)
+        path, err = mix.mix_mp4(fs, card, out, prep, keep=jpg)
+        if not path: return None, None, str(err)[-140:]
+        say(f"   🎬🔀 الخلطة: {card['key']}"); return path, card["key"], None
+    except Exception as e: return None, None, repr(e)[:140]
+
 def yt_pp_slot(a, slot, pp, day, rnd):
     """يُرجع None إن رُفع، وإلّا (المرحلة، السبب) — WP-1889: السببُ يوصل الخادم."""
     import ytcodes
@@ -544,20 +561,22 @@ def yt_pp_slot(a, slot, pp, day, rnd):
     img = os.path.join(tmp, "p.jpg")
     if not download_img(pp.get("img") or "", img): say("   ⚠️ ما نزلت صورةُ المنتج:", IMG_WHY[0]); return ("img", IMG_WHY[0])
     if not pp.get("code") or not pp.get("after"): say("   ⚠️ بلا كود أو سعر بعد الكود"); return ("claim", "بلا كود أو سعر بعد الكود")
-    wav, out = os.path.join(tmp, "m.wav"), os.path.join(tmp, "out.mp4")
-    try:
-        subprocess.run([sys.executable, os.path.join(HERE, "music.py"), str(ytcodes.DUR), str(rnd.randint(1, 10**6)), wav], check=True, capture_output=True)
-        jpg = os.path.join(tmp, "last.jpg")
-        path, err = pp_mp4([img], pp, wav, out, ytcodes.DUR, keep=jpg)   # 🎬 WP-1773: متحرّك بدل الصورة الثابتة
-    except Exception as e:
-        path, err = None, repr(e)[:200]
+    wav, out, jpg = os.path.join(tmp, "m.wav"), os.path.join(tmp, "out.mp4"), os.path.join(tmp, "last.jpg")
+    path, mix, mix_why = yt_mix(pp.get("mix"), img, out, jpg, tmp) if pp.get("mix") else (None, None, pp.get("mix_why"))   # 🎬🔀 WP-1894
+    if mix_why: say("   ⚠️ الخلطة ما انرسمت:", mix_why, "— ينزل بالشكل السابق")
+    if not path:
+        try:
+            subprocess.run([sys.executable, os.path.join(HERE, "music.py"), str(ytcodes.DUR), str(rnd.randint(1, 10**6)), wav], check=True, capture_output=True)
+            path, err = pp_mp4([img], pp, wav, out, ytcodes.DUR, keep=jpg)   # 🎬 WP-1773: متحرّك بدل الصورة الثابتة
+        except Exception as e:
+            path, err = None, repr(e)[:200]
     if not path: say("   ⚠️ تعثّر الرسم:", err); return ("render", str(err)[:140])
     key = f"YS-{day}-pp-" + re.sub(r"[^A-Za-z0-9]", "", str(pp.get("id") or ""))[-12:]
     if a.dry:
         dd = os.environ.get("YT_DRY_OUT") or tempfile.gettempdir(); os.makedirs(dd, exist_ok=True)
         shutil.copy(path, os.path.join(dd, key + ".mp4")); shutil.copy(jpg, os.path.join(dd, key + ".jpg"))
         say(f"   🧪 جافّ: {key} · {os.path.getsize(path)//1000}KB"); return None
-    cl = api_post("/api/yt/claim", {"key": key, "type": "product", "src_id": "pp:" + str(pp.get("id")), "at": slot["at"]})
+    cl = api_post("/api/yt/claim", {"key": key, "type": "product", "src_id": "pp:" + str(pp.get("id")), "at": slot["at"], "mix": mix, "mix_why": mix_why})
     if not cl.get("ok"):
         say("   ⚠️ الخادم ما حجز:", cl.get("why") or cl)
         if cl.get("stop"): raise YtStop(cl.get("why"))
