@@ -65,6 +65,27 @@ def fit_mode(im, bw, bh):
     return ("whole" if studio or lost > CROP_MAX else "cover"), "rgb(%d,%d,%d)" % bg, studio
 
 
+def unband(im):
+    """✂️ WP-1927: يشيل الشريطين الفاضيين اللي يضيفهم المتجر فوق وتحت (أو يمين ويسار) عشان يطوّل الصورة.
+    شريطٌ = صفوفٌ لونُها واحد في الطرفين بنفس السماكة، وبعدها حدٌّ حادّ على عرض الصورة. خلفيّةُ استوديو (بلا حدّ) ما تنلمس."""
+    rgb = im.convert("RGB"); n = 200
+    def band(sm, rev):
+        px = sm.load(); row = lambda y: [px[x, n - 1 - y if rev else y] for x in range(n)]
+        c = row(0)[n // 2]; near = lambda p, t: max(abs(p[k] - c[k]) for k in range(3)) <= t
+        y = 0
+        while y < n // 3 and all(near(p, 8) for p in row(y)): y += 1
+        if y < 3 or y >= n // 3: return y if y < 3 else 0, 0.0
+        return y, sum(not near(p, 12) for p in row(min(y + 1, n - 1))) / n      # y+1: الصفُّ اللي على الحدّ مخلوطٌ من التصغير
+    for axis in (0, 1):
+        sm = (rgb if axis == 0 else rgb.transpose(5)).resize((n, n))             # 5 = TRANSPOSE: الأعمدة تصير صفوف
+        (a, ea), (b, eb) = band(sm, False), band(sm, True)
+        if a >= 3 and b >= 3 and abs(a - b) <= 3 and max(ea, eb) >= 0.9 and min(ea, eb) >= 0.3:
+            w, h = rgb.size; L = h if axis == 0 else w
+            p, q = int((a + 1) * L / n), L - int((b + 1) * L / n)
+            rgb = rgb.crop((0, p, w, q) if axis == 0 else (p, 0, q, h))
+    return rgb
+
+
 def data_uri(im, side=1500):
     import base64
     t = im.convert("RGB"); t.thumbnail((side, side))
@@ -122,6 +143,7 @@ def render_pin(it, fetch):
     for i, p in enumerate(L):
         im = fetch(p.get("img"))
         if im is None: return None, "صورة «%s» ما نزلت" % p.get("name"), i
+        im = unband(im)
         if min(im.size) < MIN_SIDE: return None, "صورة «%s» صغيرة (%dx%d)" % (p.get("name"), im.size[0], im.size[1]), i
         ims.append(im)
     path = os.path.join(HERE, "_pincard.html")
