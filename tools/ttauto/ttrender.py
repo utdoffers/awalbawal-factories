@@ -60,16 +60,17 @@ def slide(s, i, spec, img):
         out = f'<div class="fit" data-min="56" style="position:absolute;right:60px;left:60px;top:48px;height:230px;font-weight:700;font-size:84px;line-height:1.2">{T(s["h"])}</div>'
         for n, it in enumerate(s["items"][:2]):
             q = img(it["img"]); y = 300 + n * 570
-            out += pic(q[0], (0, y, 1080, 560), q[1])
-            out += f'<div style="position:absolute;right:40px;top:{y+24}px;background:{bg};border:4px solid {INK};font-weight:700;font-size:44px;padding:4px 24px 12px;border-radius:18px">{T(it["s"])}</div>'
-            out += f'<div class="pr" style="left:40px;top:{y+420}px;font-size:72px;padding:22px 32px 28px;border-radius:24px;transform:rotate(-3deg)">{money(it["price"])}<small>ريال</small></div>'
+            out += pic(q[0], (400, y, 680, 560), q[1])
+            out += f'<div class="fit" data-min="34" style="position:absolute;left:24px;width:352px;top:{y+110}px;height:190px;font-weight:700;font-size:54px;line-height:1.3">{T(it["s"])}</div>'
+            out += f'<div class="pr fit" data-min="36" style="left:24px;width:352px;text-align:center;top:{y+330}px;font-size:66px;padding:22px 14px 28px;border-radius:24px;transform:rotate(-3deg)">{money(it["price"])}<small>ريال</small></div>'
         return bg, out
     out = (f'<div class="fit" data-min="56" style="position:absolute;right:60px;left:60px;top:44px;height:{118 if s.get("s") else 330}px;font-weight:700;font-size:84px;line-height:1.24">{T(s["h"])}</div>'
         f'<div class="fit" data-min="36" style="position:absolute;right:60px;left:60px;top:176px;height:214px;font-size:47px;line-height:1.42">{T(s.get("s"))}</div>')
-    if p: out += pic(p[0], (0, 420, 1080, 1020), p[1])
+    # 📈 WP-1939: السعرُ في شريطٍ تحت الصورة — كان فوقها ويغطّي جزءًا من المنتج
+    if p: out += pic(p[0], (0, 420, 1080, 810 if s.get("price") else 1020), p[1])
     if s.get("big"):   # رقمٌ أو عبارةٌ كبيرة بدل الصورة
         out += f'<div class="fit" data-min="90" style="position:absolute;right:60px;left:60px;top:470px;height:880px;background:#fff;border-radius:44px;box-shadow:0 18px 0 {INK};font-weight:700;font-size:190px;line-height:1.2;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px">{T(s["big"])}</div>'
-    if s.get("price"): out += f'<div class="pr" style="{"left" if s.get("side") == "l" else "right"}:48px;top:1190px;font-size:92px;padding:26px 40px 34px;border-radius:26px;transform:rotate(-3deg)">{money(s["price"])}<small>ريال</small></div>'
+    if s.get("price"): out += f'<div class="pr" style="{"left" if s.get("side") == "l" else "right"}:48px;top:1258px;font-size:92px;padding:26px 40px 34px;border-radius:26px;transform:rotate(-3deg)">{money(s["price"])}<small>ريال</small></div>'
     return bg, out
 
 def doc(w, h, bg, body): return f'<!doctype html><meta charset="utf-8"><style>{CSS}body{{width:{w}px;height:{h}px;background:{bg}}}</style><body>{body}{FIT}</body>'
