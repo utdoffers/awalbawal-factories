@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+# 🎵🏭 WP-1937 — مصنعُ منشورات تيك توك (GitHub Actions · tt-auto.yml)
+#   ① GET tt/auto/todo ⇐ وصفةُ كلِّ منشورٍ ينتظر الرسم ② تنزل صورُه ⇐ يُرسم (ttrender.py)
+#   ③ POST tt/auto/upload ⇐ يُقبل ببصمته وحدها · ما انرسم ⇒ tt/auto/reject بسببه (نصٌّ ما يدخل · صورةٌ ما تنزل)
+# ⚖️ لا ينشر شيئًا: المرفوعُ مسوّدةٌ تنتظر المراجعة.
+import base64, io, os, re, sys, tempfile, urllib.request
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, "..", "codecard"))
+from run import api, api_post, say, UA_WEB
+import ttrender
+
+def pull(url, path):
+    if not str(url).startswith("https://"): raise ValueError("رابطُ صورةٍ ما يصلح")
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA_WEB}), timeout=40) as r: b = r.read(8_000_000)
+    from PIL import Image
+    im = Image.open(io.BytesIO(b)).convert("RGB")
+    if min(im.size) < 200: raise ValueError("صورةٌ صغيرة %dx%d" % im.size)
+    im.save(path, "JPEG", quality=95)
+
+def b64(p): return base64.b64encode(open(p, "rb").read()).decode()
+
+def one(it):
+    spec = it["spec"]
+    with tempfile.TemporaryDirectory() as d:
+        os.makedirs(d + "/in")
+        try:
+            for n, u in (spec.get("imgs") or {}).items(): pull(u, os.path.join(d, "in", re.sub(r"[^\w.-]", "_", n)))
+            files, sheet = ttrender.render(spec, d + "/in", d + "/out")
+        except (Exception, SystemExit) as e:
+            say("   ❌", it["id"], str(e)[:200]); api_post("/api/tt/auto/reject", {"id": it["id"], "sig": it["sig"], "why": str(e)[:150]}); return False
+        st, r = api_post("/api/tt/auto/upload", {"id": it["id"], "sig": it["sig"], "files": [b64(f) for f in files], "sheet": b64(sheet)})
+        say("   ✅" if st == 200 and r.get("ok") else "   ❌", it["id"], len(files), "ملف", "" if r.get("ok") else (st, r.get("why")))
+        return bool(r.get("ok"))
+
+def main():
+    st, t = api("/api/tt/auto/todo")
+    if st != 200 or not t.get("ok"): say("⛔ tt/auto/todo ردّ", st, t); sys.exit(1)
+    items = t.get("items") or []; say("🎵 تنتظر الرسم:", len(items))
+    done = [one(i) for i in items]
+    if done and not any(done): sys.exit(1)
+
+if __name__ == "__main__": main()
