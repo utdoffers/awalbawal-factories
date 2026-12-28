@@ -122,6 +122,81 @@ def page_html(it, ims):
         CSS, E(it.get("mood")), bg, ink, E(it.get("head")), E(it.get("sub")), body, "" if chip else ' style="justify-content:center"', E(b.get("text")), chip, E(it.get("foot")))
 
 
+# 💡 ═══ WP-1944 — شكلا الأفكار (Q2927 «نشيل القوائم») ═══ scene: الصورةُ تملأ والعنوانُ فوقها · steps: صورةٌ وتحتها خطوات.
+#   نفسُ المحاكاة اللي شافها 28/12. القطعةُ وحدة ورابطُها يفتحها، فلا كودَ ولا اسمَ على الصورة. أرقامُ الخطوات من CSS (مو عددَ ما في المنشور).
+UPSCALE = 2.0           # أكثرُ تكبيرٍ مقبول للصورة (أكثر ⇒ تبهت)
+STEP_PIC = (1080, 985)  # مكانُ الصورة في «خطوات» — آخرُه تحت البطاقة
+STEP_SEEN = 930
+CSS_IDEA = """
+@font-face{font-family:Plex;src:url('%s');font-weight:400}
+@font-face{font-family:Plex;src:url('%s');font-weight:700}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1620px;overflow:hidden}
+body{font-family:Plex,sans-serif;position:relative}
+.pic{position:absolute;top:0;left:0;width:1080px;overflow:hidden}
+.pic img{width:100%%;height:100%%;display:block;object-fit:cover}
+.pic.whole{padding:26px} .pic.whole img{object-fit:contain}
+.br{position:absolute;bottom:30px;left:40px;right:40px;text-align:center;font-size:30px;font-weight:700;opacity:.8;white-space:nowrap}
+.g{position:absolute;inset:0;background:linear-gradient(#1b0f08e6,#1b0f08b0 17%%,#1b0f0800 38%%,#1b0f0800 84%%,#1b0f08b8)}
+.top{position:absolute;top:66px;left:36px;right:36px;text-align:center;color:#fff4df;text-shadow:0 4px 20px rgba(0,0,0,.55)}
+.top h1{font-size:98px;line-height:1.2} .top .sub{font-size:44px;line-height:1.35;margin-top:26px}
+.scene .br{color:#fff4df}
+.k{position:absolute;bottom:92px;left:44px;right:44px;background:#fff;border-radius:36px;padding:30px 46px 20px;box-shadow:0 12px 34px rgba(35,48,42,.16);color:#23302a;counter-reset:s}
+.k h1{font-size:74px;line-height:1.25;text-align:center;margin-bottom:14px}
+.s{display:flex;gap:26px;align-items:center;padding:16px 0;border-top:2px solid #e4e2da}
+.s:before{counter-increment:s;content:counter(s);flex:none;width:74px;height:74px;border-radius:50%%;background:var(--acc);color:#fff;font-size:42px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.s div{min-width:0;flex:1} .s b{font-size:42px;display:block;line-height:1.35;white-space:nowrap} .s span{font-size:35px;line-height:1.35;opacity:.88;display:block;white-space:nowrap}
+""" % (F(400), F(700))
+
+
+def idea_html(it, im):
+    import tyimg
+    bg, ink, acc = MOODS.get(it.get("mood"), MOODS["cream"])
+    nm = E((it.get("items") or [{}])[0].get("name"))
+    head = '<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><style>%s</style></head>' % CSS_IDEA
+    foot = '<div class="br">%s</div></body></html>' % E(it.get("foot"))
+    if it["kind"] == "scene":
+        return head + ('<body class="scene" style="background:#1b0f08"><div class="pic" data-card style="height:1620px"><img data-p="%s" src="%s"></div><div class="g"></div>'
+                       '<div class="top"><h1>%s</h1><div class="sub">%s</div></div>') % (nm, data_uri(im, 2400), E(it.get("head")), E(it.get("sub"))) + foot
+    _, flat, studio = fit_mode(im, STEP_PIC[0], STEP_SEEN)
+    pic = tyimg.trim(im) if studio else im
+    rows = "".join('<div class="s"><div><b>%s</b><span>%s</span></div></div>' % (E(a), E(b)) for a, b in it.get("steps") or [])
+    return head + ('<body class="steps" style="background:%s;color:%s;--acc:%s"><div class="pic%s" data-card style="height:%dpx;background:%s"><img data-p="%s" src="%s"></div>'
+                   '<div class="k"><h1>%s</h1>%s</div>') % (bg, ink, acc, " whole" if studio else "", STEP_SEEN if studio else STEP_PIC[1], flat, nm, data_uri(pic, 2400), E(it.get("head")), rows) + foot
+
+
+def idea_bad(it, im):
+    """⇒ سببُ ردّ الصورة قبل الرسم أو None. الصورةُ تملأ مكانها، فالصغيرةُ تبهت."""
+    if it["kind"] not in ("scene", "steps"): return "شكلُ فكرةٍ ما نعرفه: %s" % it["kind"]
+    if it["kind"] == "steps" and len(it.get("steps") or []) != 3: return "الخطوات ناقصة"
+    w, h = im.size; bw, bh = (W, H) if it["kind"] == "scene" else STEP_PIC
+    if max(bw / w, bh / h) > UPSCALE: return "الصورة صغيرة على شكل الفكرة (%dx%d)" % (w, h)
+    if it["kind"] == "scene":
+        r, R = w / h, bw / bh
+        if 1 - min(r, R) / max(r, R) > CROP_MAX: return "الصورة عريضة على مشهدٍ طويل (%dx%d)" % (w, h)
+        if fit_mode(im, bw, bh)[2]: return "المنتج لحاله على خلفية وحدة، مو صورة مكان"
+    return None
+
+
+CHK_IDEA = """() => { const out = [], fs = (x, to) => { let f = parseFloat(getComputedStyle(x).fontSize); while (x.scrollWidth > x.clientWidth + 1 && f > to) { f -= 2; x.style.fontSize = f + 'px'; } return x.scrollWidth <= x.clientWidth + 1; };
+  const lines = (x) => Math.round(x.getBoundingClientRect().height / parseFloat(getComputedStyle(x).lineHeight));
+  const h = document.querySelector('h1'), sb = document.querySelector('.sub'), k = document.querySelector('.k');
+  let f = parseFloat(getComputedStyle(h).fontSize); while (lines(h) > (k ? 1 : 2) && f > (k ? 54 : 74)) { f -= 2; h.style.fontSize = f + 'px'; }
+  if (lines(h) > (k ? 1 : 2)) out.push('العنوان أطول من مكانه');
+  if (sb && lines(sb) > 2) out.push('السطر الثاني أطول من مكانه');
+  if (![...document.querySelectorAll('.s b')].every(x => fs(x, 34)) || ![...document.querySelectorAll('.s span')].every(x => fs(x, 28))) out.push('خطوة أعرض من مكانها');
+  if (k && k.getBoundingClientRect().top < 820) out.push('الخطوات تغطّي الصورة');
+  if (k && k.getBoundingClientRect().bottom > document.querySelector('.br').getBoundingClientRect().top) out.push('الخطوات فوق سطر الحساب');
+  if (!k && document.querySelector('.top').getBoundingClientRect().bottom > 1620 * .34) out.push('العنوان نازل على الصورة');
+  return out; }"""
+
+
+def big(url):
+    """صورةُ أمازون المخزّنة 500 ⇒ نفسُها بأكبر مقاس (للأفكار: الصورةُ تملأ)."""
+    import re
+    return re.sub(r"(m\.media-amazon\.com/images/I/[^.]+)\._[A-Z0-9_,]+_\.", r"\1._SL1500_.", str(url or ""))
+
+
 CHK = """() => { const out = [], over = (s) => [...document.querySelectorAll(s)].some(x => x.scrollWidth > x.clientWidth + 2);
   const fs = (s, from, to) => { const x = document.querySelector(s); let f = from; while (x.scrollWidth > x.clientWidth + 2 && f > to) { f -= 2; x.style.fontSize = f + 'px'; } };
   fs('h1', 80, 54); fs('.sub', 36, 28);
@@ -141,20 +216,25 @@ def render_pin(it, fetch):
     if not 1 <= len(L) <= 3: return None, "عدد القطع خارج القالب", None
     ims = []
     for i, p in enumerate(L):
-        im = fetch(p.get("img"))
+        im = fetch(big(p.get("img"))) if it.get("kind") else None
+        if im is None: im = fetch(p.get("img"))
         if im is None: return None, "صورة «%s» ما نزلت" % p.get("name"), i
         im = unband(im)
         if min(im.size) < MIN_SIDE: return None, "صورة «%s» صغيرة (%dx%d)" % (p.get("name"), im.size[0], im.size[1]), i
         ims.append(im)
+    if it.get("kind"):
+        if len(ims) != 1: return None, "الفكرة بقطعة وحدة", None
+        w0 = idea_bad(it, ims[0])
+        if w0: return None, w0, 0
     path = os.path.join(HERE, "_pincard.html")
-    open(path, "w", encoding="utf-8").write(page_html(it, ims))
+    open(path, "w", encoding="utf-8").write(idea_html(it, ims[0]) if it.get("kind") else page_html(it, ims))
     with sync_playwright() as pw:
         b = pw.chromium.launch()
         try:
             pg = b.new_page(viewport={"width": W, "height": H}, device_scale_factor=SCALE)
             pg.goto("file://" + path, wait_until="networkidle", timeout=60000)
             pg.wait_for_timeout(400)
-            why = pg.evaluate(CHK)
+            why = pg.evaluate(CHK_IDEA if it.get("kind") else CHK)
             smalls = tyimg.small(pg.evaluate(tyimg.FILL_JS))
             png = pg.screenshot(clip={"x": 0, "y": 0, "width": W, "height": H})
         finally: b.close()

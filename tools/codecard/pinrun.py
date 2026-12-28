@@ -19,7 +19,7 @@ def post(send):
 
 
 def main():
-    st, t = api("/api/pinterest/card/todo")
+    st, t = api("/api/pinterest/card/todo?ideas=1")   # 💡 WP-1944: ideas=1 = «أعرف شكلَي الأفكار» — المصنعُ الأقدم ما يقولها فما يستلمها
     if st != 200 or not t.get("ok"): say("⛔ pinterest/card/todo ردّ", st, t); return 1
     items = t.get("items") or []
     if not items: say("📌 بنترست: لا صورة تنتظر الرسم"); return 0
