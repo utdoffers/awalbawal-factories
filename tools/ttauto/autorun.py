@@ -17,6 +17,12 @@ def pull(url, path):
     if min(im.size) < 200: raise ValueError("صورةٌ صغيرة %dx%d" % im.size)
     im.save(path, "JPEG", quality=95)
 
+def pull_clip(url, path):
+    if not str(url).startswith("https://"): raise ValueError("رابطُ مقطعٍ ما يصلح")
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": UA_WEB}), timeout=90) as r: b = r.read(60_000_001)
+    if len(b) > 60_000_000 or b[4:8] != b"ftyp": raise ValueError("مقطعُ المنتج ما انقرأ")
+    open(path, "wb").write(b)
+
 def b64(p): return base64.b64encode(open(p, "rb").read()).decode()
 
 def one(it):
@@ -25,6 +31,7 @@ def one(it):
         os.makedirs(d + "/in")
         try:
             for n, u in (spec.get("imgs") or {}).items(): pull(u, os.path.join(d, "in", re.sub(r"[^\w.-]", "_", n)))
+            if spec.get("clip"): pull_clip(spec["clip"]["url"], d + "/in/clip.mp4")
             files, sheet = ttrender.render(spec, d + "/in", d + "/out")
         except (Exception, SystemExit) as e:
             say("   ❌", it["id"], str(e)[:200]); api_post("/api/tt/auto/reject", {"id": it["id"], "sig": it["sig"], "why": str(e)[:150]}); return False
