@@ -476,6 +476,26 @@ def clean_from(cands, keep, nm, get=_img_get, say=print):
     return best, first, noocr
 
 
+# 🖼️🗂️ WP-1950 (قوله 2026-12-29 «ابنها»): المتجرُ يلصق سعرًا وكودًا على صورته قبل التخفيض ⇒ آخرُ صورةٍ قبلناها له محفوظةٌ عند الخادم (p["mem"])
+#   وكلُّ صورةٍ جديدة تنقبل تنرفع له (p["_acc"] نوعُها — lib/aepics.js).
+def from_mem(p, nm, get=_img_get, say=print):
+    """ما لقينا في صور المتجر ما ينفع ⇒ المحفوظة. ⇒ True لو انحطّت."""
+    from PIL import Image
+    if not p.get("mem"): return False
+    try:
+        im = Image.open(io.BytesIO(get(p["mem"]))); im.load()
+    except Exception as e:
+        say("   🗂️", nm, "⇐ المحفوظةُ ما نزلت:", repr(e)[:60]); return False
+    p["img"] = _uri(im); p["_mem"] = 1
+    say("   🗂️", nm, "⇐ صورتُه المحفوظة"); return True
+
+
+def acc_pics(items):
+    """الصورُ الجديدة المقبولة ⇒ [{pid, kind, jpg}] للخادم. نقيّة."""
+    return [{"pid": str(p["pid"]), "kind": p["_acc"], "jpg": p["img"].split(",", 1)[1]} for p in items or []
+            if p.get("pid") and p.get("_acc") and str(p.get("img")).startswith("data:image/jpeg")]
+
+
 def prep_guide_imgs(it, get=_img_get, say=print):
     """لكلِّ موديل: صورُ Claude بالترتيب (pic ثمّ pic.alts) ⇐ القارئُ يشيل الكتابة محافظًا على الجهاز ⇐ أوّلُ وحدة بقي منها DEV_KEEP.
     ما لقى ⇒ الأحسنُ لو بقي منه النصّ · وإلّا القصُّ القديم واسمُه في it["_dirty"] (يُبلَّغ الخادم مع الرفع). يرجع القائمة.
@@ -497,7 +517,7 @@ def prep_guide_imgs(it, get=_img_get, say=print):
             keep = keep_words(p.get("name"), p.get("brand"))
             best, first, noocr = clean_from(cands, keep, nm, get=get, say=say)
             if best and best[1] >= DEV_KEEP:
-                p["img"] = _uri(best[0]); p["_kept"] = best[1]   # 🖼️ WP-1410: نسبةُ الجهاز للفحص البدري
+                p["img"] = _uri(best[0]); p["_kept"] = best[1]; p["_acc"] = "clean"   # 🖼️ WP-1410: نسبةُ الجهاز للفحص البدري
                 say("   🧽", nm, "⇐ صورة", best[2], "بلا كتابة · بقي من الجهاز %d%%" % round(best[1] * 100))
                 continue
             # 🏷️ WP-1720: ما فيه نظيفة ⇒ الصورةُ كاملةً بملصقها (بلا سعر ولا خصم ولا كود)
@@ -505,9 +525,10 @@ def prep_guide_imgs(it, get=_img_get, say=print):
             if not noocr:
                 sim, swhy = sticker_from(pic, keep, nm, get=get, say=say)
                 if sim is not None:
-                    p["img"] = _uri(sim); p["_kept"] = 1.0; p["_sticker"] = 1
+                    p["img"] = _uri(sim); p["_kept"] = 1.0; p["_sticker"] = 1; p["_acc"] = "sticker"
                     say("   🏷️", nm, "⇐ الصورةُ كاملةً بملصق البائع (ما فيه نظيفة)"); continue
                 p["_swhy"] = swhy
+            if from_mem(p, nm, get=get, say=say): continue
             # 🖼️ WP-1400: ما فيه صورةٌ كاملة بلا كتابة ⇒ يُبلَّغ بترتيبه والخادمُ يشيل الموديل (الدليلُ ما ينزل بصورةٍ ناقصة)
             if best and best[1] >= DEV_FLOOR and not noocr:
                 p["img"] = _uri(best[0]); p["_kept"] = best[1]; dirty.append("%s (بقي %d%% من الجهاز)" % (nm, round(best[1] * 100))); dirty_at.append(idx)
@@ -536,6 +557,7 @@ def check_guide_pics(items, get=_img_get, say=print):
     out = []
     for i, p in enumerate(work):
         kept = p.get("_kept")
+        if p.get("_mem"): out.append({"pid": str(p.get("pid")), "ok": True, "kept": None, "mem": 1, "why": "صورته المحفوظة"}); continue
         if noocr: out.append({"pid": str(p.get("pid")), "ok": None, "kept": None, "why": "القارئ ما اشتغل"}); continue
         if i in dirty_at:
             out.append({"pid": str(p.get("pid")), "ok": False, "kept": round(kept, 3) if kept is not None else None,
@@ -543,7 +565,8 @@ def check_guide_pics(items, get=_img_get, say=print):
         if p.get("_sticker"): out.append({"pid": str(p.get("pid")), "ok": True, "kept": 1.0, "sticker": 1, "why": None}); continue
         if kept is not None: out.append({"pid": str(p.get("pid")), "ok": True, "kept": round(kept, 3), "why": None}); continue
         out.append({"pid": str(p.get("pid")), "ok": None, "kept": None, "why": "بلا صور للفحص"})
-    return out
+    acc = {a["pid"]: a for a in acc_pics(work)}
+    return [{**r, **acc.get(r["pid"], {})} if r["ok"] else r for r in out]
 
 
 
@@ -947,7 +970,7 @@ def prep_ae_imgs(it, get=_img_get, say=print):
             if pc:
                 best, _first, noocr = clean_from(pc, keep, nm, get=get, say=say)
                 if best and best[1] >= DEV_KEEP and not noocr:
-                    p["img"] = _uri(best[0]); p["_kept"] = best[1]
+                    p["img"] = _uri(best[0]); p["_kept"] = best[1]; p["_acc"] = "clean"
                     say("   ✂️", nm, "⇐ صورة Claude", best[2], "والكتابةُ حولها انشالت · بقي من الجهاز %d%%" % round(best[1] * 100))
                     continue
                 if not noocr: say("   ✂️", nm, "⇐ صور Claude ما نظفت (أحسنُها بقي %s من الجهاز) ⇒ أدوّر في المعرض صورةً بلا بنر" % (("%d%%" % round(best[1] * 100)) if best else "0%"))
@@ -965,13 +988,19 @@ def prep_ae_imgs(it, get=_img_get, say=print):
                         for p2 in pg2.get("items") or []: p2.pop("_banner", None)
                     prep_card_imgs(it, get=get, say=say); return None
                 why = so_banner_why(tb, im.width, im.height)
+                if not why and promo_text(read_texts(im), keep):   # 🖼️🗂️ WP-1950: بلا بنر بس عليها سعرٌ أو كود ⇒ آخرُ حلّ (بعد باقي المعرض والمحفوظة) وما تنحفظ
+                    p.setdefault("_priced", u); say("   🏷️", nm, "· صورة", k, "عليها سعر أو كود"); continue
                 if not why:
                     if k: say("   🧽", nm, "⇐ صورة", k, "من معرضه بلا بنر (الأولى:", why1 + ")")
-                    p["img"] = u; break
+                    p["img"] = u
+                    p["_acc"] = "plain" if tb else "clean"
+                    break
                 if not why1: why1 = why
                 say("   🚫", nm, "· صورة", k, "بنر:", why)
             else:
+                if from_mem(p, nm, get=get, say=say): continue
                 if not seen: continue   # ولا صورة نزلت هنا ⇒ مو «بنر» — حارسُ «صورة ما نزلت» (WP-1210) يحكم في الكروم
+                if p.get("_priced"): p["img"] = p["_priced"]; continue
                 p["_banner"] = why1
                 out.append(nm + " (" + p["_banner"] + ")")
                 say("   ⚠️", nm, "⇐ ما لقيت في معرضه (" + str(len(cands)) + " صور) صورةً بلا بنر ⇒ يطلع ويدخل بديلُه")

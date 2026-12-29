@@ -60,6 +60,11 @@ def one(route, todo, upload, icon, pre):
         tag = f"صفحة {page}/{len(it['pages'])} · {len(jpg)//1024}KB" + (f" · ⚠️ {broken} صورة ما نزلت" if broken else "")
         # 🖼️ WP-973: صفحةٌ فيها عيبٌ يراه القارئ (عنوانٌ طالع برّا · حرفٌ مقصوص · بطاقةٌ أطولُ من مكانها) لا تُرفع
         #   ⇐ التجميعةُ تنزل بصور المنتجات (احتياطُ WP-962) بدل صورةٍ مقصوصة. السببُ مكتوبٌ في السجلّ بكلماته.
+        acc = [p for pg in it["pages"] if pg.get("page") == page for p in pg["items"] if p.get("_acc") and p.get("pid")]   # 🖼️🗂️ WP-1950: صورُ علي إكسبريس المقبولة ⇒ ذاكرةُ الخادم
+        pics = {}
+        if acc:
+            from azcard import acc_pics
+            pics = {"pics": acc_pics(acc)}
         if over:
             for why in over: say("   🚫", tag, "·", why)
             if not DRY:
@@ -69,7 +74,7 @@ def one(route, todo, upload, icon, pre):
                 if route in BLOCK_REPORT:
                     ban = next((p.get("_banner_at") for p in it["pages"] if p.get("page") == page), None)   # 🧽 WP-1445: أيُّ «الصغيرة» صورتُها بنر
                     brk = next((p.get("_broken_at") for p in it["pages"] if p.get("page") == page), None)   # 🖼️ WP-1520: وأيُّها صورتُها فاضية أو ما نزلت
-                    st3, r3 = upload({"sig": it["sig"], "page": page, "blocked": " · ".join(over)[:300], **({"small": small} if small else {}), **({"banner": ban} if ban else {}), **({"broken": brk} if brk else {}), **({"slot": it["slot"]} if it.get("slot") else {})})
+                    st3, r3 = upload({"sig": it["sig"], "page": page, "blocked": " · ".join(over)[:300], **pics, **({"small": small} if small else {}), **({"banner": ban} if ban else {}), **({"broken": brk} if brk else {}), **({"slot": it["slot"]} if it.get("slot") else {})})
                     reached = st3 == 200 and bool(r3.get("ok"))
                     say("   📮 بلّغ الخادم إن الصفحة انمنعت:", "وصل" if reached else (st3, r3.get("why") or r3))
                     if r3.get("swap"): say("   🔁 الخادم:", r3["swap"])
@@ -83,7 +88,7 @@ def one(route, todo, upload, icon, pre):
         # 🖼️ WP-1005: بطاقةُ المخلوطة ترفع خانتَها (am · pm) — والبقيّةُ كما كانت حرفًا
         # 🧽 WP-1234: موديلاتُ الدليل اللي ما لقت صورةً بلا كتابة تُبلَّغ مع الرفع (الخادمُ يكتبها ملاحظةً والجرسُ يرن وقت النشر)
         from azcard import CP_TPLS   # 🖼️ WP-1363: نسخةُ قالب المرافق — بس لو هذا المصنعُ يرسمها فعلًا
-        st2, r = upload({"sig": it["sig"], "page": page, "jpg": base64.b64encode(jpg).decode(), **({"slot": it["slot"]} if it.get("slot") else {}),
+        st2, r = upload({"sig": it["sig"], "page": page, "jpg": base64.b64encode(jpg).decode(), **pics, **({"slot": it["slot"]} if it.get("slot") else {}),
                          **({"tpl": it["tpl"]} if it.get("tpl") in CP_TPLS else {}),
                          **({"dirty": it["_dirty"]} if it.get("_dirty") else {}),
                          **({"dirty_at": it["_dirty_at"]} if it.get("_dirty_at") else {})})   # 🖼️ WP-1400: ترتيبُ الموديل الناقص
