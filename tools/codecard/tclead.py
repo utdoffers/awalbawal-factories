@@ -145,7 +145,7 @@ def lead_html(it, pics):
         acd = ('<div class="cd">%s</div>' % E(a["code"])) if a.get("code") else ""
         also = '<div class="also"><span class="l">وعرض ثاني:</span><span>%s</span><span class="b">%s</span>%s</div>' % (E(a["name"]), PCT(" · ".join(bits)), acd)
         it = dict(it, links=2)
-    lk = "الرابط في التغريدة" if int(it.get("links") or 0) == 1 else "الروابط في التغريدة"   # 🔗 WP-1235: رابطٌ واحد ⇒ «الرابط»
+    lk = "الرابط في المنشور" if int(it.get("links") or 0) == 1 else "الروابط في المنشور"   # 🔗 WP-1235: رابطٌ واحد ⇒ «الرابط»
     bar = ('<span>وبكود <b>%s</b> تنزل أكثر</span><span>%s</span>' % (E(it["code"]), lk)) if it.get("code") else '<span>%s</span><span></span>' % lk
     return ('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>%s</style></head><body>' + (TOP if when else TOP_PLAIN) +
             '<h1>%s</h1>%s<div class="chips">%s</div><div class="g3 fill n%d">%s</div>%s<div class="bar">%s</div>'
@@ -177,7 +177,7 @@ def rest_html(it, pics=None):
         rows.append('<div class="row">%s<div class="nm"><div class="a">%s</div><div class="b">%s</div></div>%s</div>'
                     % (ic, E(name), PCT(b), cd))
     more = int(it.get("more") or 0)
-    sub = (it.get("sub") or "كل ماركة بكودها · والروابط في نص الرد") + (" · و%d غيرها في النص" % more if more else "")   # 🖼️ WP-1063: منشورٌ لحاله ⇒ «الروابط في التغريدة»
+    sub = (it.get("sub") or "كل ماركة بكودها · والروابط في نص الرد") + (" · و%d غيرها في النص" % more if more else "")   # 🖼️ WP-1063: منشورٌ لحاله ⇒ «الروابط في المنشور»
     return ('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>%s</style></head><body>' + TOP +
             '<h1>%s</h1><div class="sub">%s</div><div class="list%s">%s</div>'
             '<div class="foot"><span>من ترينديول %s · العروض تتغير بأي لحظة</span><span dir="ltr">@awalbawal_sa</span></div>'
@@ -290,7 +290,7 @@ def grid_html(it, pics):
                  ('<div class="ex">%s</div>' % E(x["note"])) if x.get("code") and x.get("note") else ""   # 💵 WP-1338: مبلغُ الكود الثابت
             cells.append('<div class="cat ctile"><div class="bn">%s</div>%s%s%s</div>' % (E(x.get("name")), up, cd, ex))
     more = int(it.get("more") or 0)
-    lk = "الرابط في التغريدة" if int(it.get("links") or 0) == 1 else "الروابط في التغريدة"
+    lk = "الرابط في المنشور" if int(it.get("links") or 0) == 1 else "الروابط في المنشور"
     coded = any(x.get("code") for x in (it.get("cells") or []))   # 🏷️ WP-1876: ولا كود في الصورة ⇒ لا «كل عرض بكوده» ولا «قبل الكود»
     bar = '<span>%s</span><span>%s%s</span>' % ("كل عرض بكوده" if coded else "الأسعار من صفحة ترينديول", lk, " · وغيرها في النص" if more else "")   # 🔢 Q1945: لا عددَ لما في المنشور
     return ('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>%s</style></head><body>' + TOP +

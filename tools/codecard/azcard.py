@@ -645,12 +645,12 @@ def page_html(it, pg):
         pr = it.get("promo") or {}
         span = 3 - (k % 3)
         promo = ('<div class="card promo" style="grid-column:span %d"><div class="pb">خصم يوصل <span dir="ltr">%s%%</span></div>%s<div class="pt">%s</div></div>'
-                 % (span, E(pr.get("pct") or it.get("pct")), ('<div class="pl">%s</div>' % E(pr.get("line"))) if pr.get("line") else "", E(pr.get("tip") or "🔗 الروابط في التغريدة")))
+                 % (span, E(pr.get("pct") or it.get("pct")), ('<div class="pl">%s</div>' % E(pr.get("line"))) if pr.get("line") else "", E(pr.get("tip") or "🔗 الروابط في المنشور")))
         rows = (k + span) // 3
         grid = '<div class="grid g3" style="grid-template-rows:repeat(%d,1fr)">%s%s</div>' % (max(rows, 1), "".join(cell(p) for p in items), promo)
     elif k <= 3 and pg.get("of", 1) > 1:
         grid = '<div class="grid rows" style="grid-template-rows:repeat(%d,1fr)">%s</div>' % (max(k, 1), "".join(cell(p) for p in items))
-        grid += '<div class="tip">%s</div>' % E(it.get("tip") or "💡 الروابط في التغريدة · الأسعار من أمازون السعودية نفسها")
+        grid += '<div class="tip">%s</div>' % E(it.get("tip") or "💡 الروابط في المنشور · الأسعار من أمازون السعودية نفسها")
     else:
         rows = (k + 1) // 2
         cells = [cell(p, span=(k % 2 == 1 and i == k - 1)) for i, p in enumerate(items)]
@@ -676,7 +676,7 @@ def page_html(it, pg):
 # 🖼️ ═══ WP-1005 (D-295) — بطاقةُ التجميعة المخلوطة (قالب mx1 · نوفمبر الفاتح) ═══
 #   قوله 9/11 «الوضع المهم ليس ما فيهم صور» ثمّ «طيب طبق الشعار وعطني تصور» ثمّ «ابني» على التصوّر:
 #   لكلِّ متجرٍ خانة — شعارُه (أوّلُ مصدرٍ يتحمّل بحجمٍ يُقرأ) وإلّا الحرفُ بلونه · الاسم · الوصف · الكودُ بشريطٍ أسود
-#   أو «بدون كود — ادخل من رابطه في التغريدة». كلُّ نصٍّ هنا من الخادم (lib/mixcard.js · mxCardItem).
+#   أو «بدون كود — ادخل من رابطه في المنشور». كلُّ نصٍّ هنا من الخادم (lib/mixcard.js · mxCardItem).
 CSS_MX = """
 @font-face{font-family:Plex;src:url('%s');font-weight:400}
 @font-face{font-family:Plex;src:url('%s');font-weight:700}
@@ -725,7 +725,7 @@ def mx_tile(t):
         off = _re.sub(r"(\d+(?:[.,]\d+)?\s*%)", r'<bdi dir="ltr">\1</bdi>', E(t.get("off") or "كود خصم"))   # «خصم 10%» لا «%10 خصم»
         bar = '<div class="bar c"><div class="lb"><b><bdi>%s</bdi></b>انسخه عند الدفع</div><div class="code">%s</div></div>' % (off, E(t.get("code")))
     else:
-        bar = '<div class="bar l"><div class="lb">%s<span>بدون كود<small>ادخل من رابطه في التغريدة</small></span></div></div>' % MX_LINK
+        bar = '<div class="bar l"><div class="lb">%s<span>بدون كود<small>ادخل من رابطه في المنشور</small></span></div></div>' % MX_LINK
     return '<div class="card"><span class="tag %s">%s</span>%s<div class="nm">%s</div>%s%s</div>' % (
         "c" if c else "l", "كود" if c else "رابط مباشر", lg, E(t.get("name")), ds, bar)
 
@@ -967,7 +967,7 @@ def offers_html(it, pg, grid=None, body_cls="", extra_css=""):
         cond = ('<small>%s</small>' % E(it.get("cond"))) if it.get("cond") else '<small>انسخه عند الدفع</small>'
         bar = '<div class="cbar"><div class="lb">%s%s</div><div class="cd">%s</div></div>' % (E(it.get("bar") or "كود الخصم"), cond, E(it.get("code")))
     else:
-        bar = '<div class="cbar l"><div class="lb">%s</div></div>' % E(it.get("bar") or "ادخل من الرابط في التغريدة")
+        bar = '<div class="cbar l"><div class="lb">%s</div></div>' % E(it.get("bar") or "ادخل من الرابط في المنشور")
     g = str(it.get("gold") or "")
     gfs = max(30, min(54, int(1000 / (max(len(g), 1) * 0.55))))   # العرضُ المشترك سطرٌ واحد — خطُّه يصغر بطوله (وما فاض يمسكه INSPECT_JS)
     of = pg.get("of", 1)

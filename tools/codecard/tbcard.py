@@ -75,7 +75,7 @@ def cells_of(it, pics=None):
     if it.get("code"):
         out.append('<div class="card dark"><div class="cd"><div class="cdrow"><span class="key">🔑 الكود</span>'
                    '<span class="code">%s</span></div><div class="cdt">كود الخصم يشتغل من <b>تطبيق ترينديول</b><br>'
-                   'ورابط كل منتج في التغريدة</div></div></div>' % E(it["code"]))
+                   'ورابط كل منتج في المنشور</div></div></div>' % E(it["code"]))
     return out
 
 
