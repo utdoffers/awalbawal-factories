@@ -147,8 +147,9 @@ def clip(spec, imgs, out):
     noon, at, dur = "search" in spec["clip"], 0, min(CLIP_MAX, full)
     if noon: at = max(0, min(full * .2, full - NOON_MAX)); dur = min(NOON_MAX, full - at)   # نفسُ الجزء والإطار اللي انفحصت كتابتُه في مصنع الشورتس (yt_cut · yt_clean)
     if dur < 4: raise SystemExit("⛔ مقطعُ المنتج قصير أو ما انقرأ")
-    look = subprocess.run([ff, "-ss", str(at), "-i", src, "-t", str(dur), "-vf", "fps=4,cropdetect=24:2:0", "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True).stderr
-    cut = "crop='if(gt(iw,ih),iw,min(iw,ih*9/16))':'if(gt(iw,ih),ih*0.86,min(ih,iw*16/9))':'(iw-ow)/2':'if(gt(iw,ih),0,(ih-oh)/2)'," if noon else bars(look)
+    t, b = (spec["clip"].get(k) or 0 for k in ("top", "bottom")); trim = f"crop=iw:ih*{(100 - t - b) / 100}:0:ih*{t / 100}," if t or b else ""   # ✂️ WP-1986: كتابةُ البائع في الأطراف
+    look = subprocess.run([ff, "-ss", str(at), "-i", src, "-t", str(dur), "-vf", trim + "fps=4,cropdetect=24:2:0", "-af", "volumedetect", "-f", "null", "-"], capture_output=True, text=True).stderr
+    cut = "crop='if(gt(iw,ih),iw,min(iw,ih*9/16))':'if(gt(iw,ih),ih*0.86,min(ih,iw*16/9))':'(iw-ow)/2':'if(gt(iw,ih),0,(ih-oh)/2)'," if noon else trim + bars(look)
     png = [os.path.join(out, f"_o{i}.png") for i in (0, 1)]
     with sync_playwright() as pw:
         b = pw.chromium.launch(); g = b.new_page(viewport={"width": 1080, "height": 1920})

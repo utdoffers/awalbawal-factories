@@ -7,7 +7,7 @@ import base64, io, os, re, sys, tempfile, urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE); sys.path.insert(0, os.path.join(HERE, "..", "codecard"))
 from run import api, api_post, say, UA_WEB
-import ttrender
+import ttrender, ttmatch
 
 def pull(url, path):
     if not str(url).startswith("https://"): raise ValueError("رابطُ صورةٍ ما يصلح")
@@ -39,11 +39,22 @@ def one(it):
         say("   ✅" if st == 200 and r.get("ok") else "   ❌", it["id"], len(files), "ملف", "" if r.get("ok") else (st, r.get("why")))
         return bool(r.get("ok"))
 
+def looks(j):
+    """🎞️ WP-1986: فيديوهاتُ المرشّحين لمنتجٍ واحد ⇐ لقطاتُها للخادم (هو اللي يقارن)."""
+    out = []
+    with tempfile.TemporaryDirectory() as d:
+        for i, u in enumerate(j["vids"]):
+            try: pull_clip(u, d + "/v.mp4"); out.append({"i": i, **ttmatch.look(d + "/v.mp4")})
+            except Exception as e: say("   ⚠️", j["gid"], i, str(e)[:120])
+    st, r = api_post("/api/tt/auto/look", {"gid": j["gid"], "looks": out})
+    say("   🎞️", j["gid"], len(out), "فيديو ⇐", st, "مطابق" if r.get("match") else r.get("why"))
+
 def main():
     st, t = api("/api/tt/auto/todo")
     if st != 200 or not t.get("ok"): say("⛔ tt/auto/todo ردّ", st, t); sys.exit(1)
     items = t.get("items") or []; say("🎵 تنتظر الرسم:", len(items))
     done = [one(i) for i in items]
+    for j in t.get("looks") or []: looks(j)
     if done and not any(done): sys.exit(1)
 
 if __name__ == "__main__": main()
