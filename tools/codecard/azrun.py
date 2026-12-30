@@ -30,17 +30,15 @@ KINDS = [("azbrands", lambda: api("/api/azbrands/card/todo"), lambda b: api_post
          ("azsize", lambda: api("/api/azsize/card/todo"), lambda b: api_post("/api/azsize/card/upload", b), "🧮", "sz"),
          # 🆚 WP-1951: المقارنة اليومية (11:00 الحسم · 11:30 النشر) بقالب vs1
          ("azvs", lambda: api("/api/azvs/card/todo"), lambda b: api_post("/api/azvs/card/upload", b), "🆚", "vs"),
-         # ➕ WP-995: بطاقاتُ المرافق (الصيدة + ما يكمّلها) بقالب cp1 — عدّةُ بطاقاتٍ في الدورة (لكلِّ صيدةٍ بطاقة)
-         ("companion", lambda: api("/api/companion/card/todo"), lambda b: api_post("/api/companion/card/upload", b), "➕", "cp"),
          # 🖼️ WP-1005 (D-295): بطاقةُ التجميعة المخلوطة (الصبح 10:00 · المغرب 19:00) بقالب mx1 — بندٌ لكلِّ خانة ببصمة خطّتها
          ("mixcard", lambda: api("/api/mixcard/card/todo"), lambda b: api_post("/api/mixcard/card/upload", b), "🧺", "mx")]
 
 
 # 🖼️ WP-1015: الأبوابُ التي تقبل «صفحة انمنعت» (lib/azcard.js acUpload · blocked) — فيعرف الخادمُ فورًا أنّ التصميمَ ناقصٌ وسببَه،
-#   فتنزل الصفحاتُ السليمة تصميمًا والممنوعةُ بصور منتجاتها، ويرنّ الجرس «card_short». المرافقُ والمخلوطةُ لهما أبوابٌ غيرُها.
+#   فتنزل الصفحاتُ السليمة تصميمًا والممنوعةُ بصور منتجاتها، ويرنّ الجرس «card_short». المخلوطةُ لها بابٌ غيرُها.
 #   🖼️ WP-1208: ومع البلاغ أرقامُ بطاقات المنتجات الصغيرة فعلًا (`small`) ⇒ الخادمُ يطلّعها من القائمة ويدخل بديلُها ويُنادى المصنعُ من جديد.
 #   🖼️ WP-1210: وبطاقةُ المخلوطة/متجر اليوم (mixcard) تبلّغ كذلك بخانتها — صورةٌ ما نزلت ⇒ منتجُها يطلع ويدخل بديلُه من منتجات المتجر نفسِه.
-BLOCK_REPORT = {"azbrands", "azgrocery", "aebrands", "aeguide", "azguide", "azsize", "azvs", "mixcard", "companion"}   # 🖼️ WP-1363: والمرافقُ — ممنوعةٌ تنحفظ بسببها وما تنطلب كلَّ دورة
+BLOCK_REPORT = {"azbrands", "azgrocery", "aebrands", "aeguide", "azguide", "azsize", "azvs", "mixcard"}
 
 
 def one(route, todo, upload, icon, pre):
@@ -50,7 +48,7 @@ def one(route, todo, upload, icon, pre):
     items = t.get("items") or []
     if not items:
         say(f"{icon} لا تصميمَ مطلوب الآن:", t.get("why") or "—"); return (0, 0)
-    # ➕ WP-995: كلُّ بندٍ ينتظر يُرسم (التجميعاتُ بندٌ واحدٌ كما كانت · والمرافقُ بطاقةٌ لكلِّ صيدة)
+    # كلُّ بندٍ ينتظر يُرسم
     todo_items = [x for x in items if not x.get("fresh")]
     if not todo_items:
         say(f"{icon} تصميمُ اليوم مرسومٌ ببصمته", items[0].get("sig")); return (0, 0)
@@ -89,9 +87,7 @@ def one(route, todo, upload, icon, pre):
             say("   🖌️", tag, "(جافّ)"); continue
         # 🖼️ WP-1005: بطاقةُ المخلوطة ترفع خانتَها (am · pm) — والبقيّةُ كما كانت حرفًا
         # 🧽 WP-1234: موديلاتُ الدليل اللي ما لقت صورةً بلا كتابة تُبلَّغ مع الرفع (الخادمُ يكتبها ملاحظةً والجرسُ يرن وقت النشر)
-        from azcard import CP_TPLS   # 🖼️ WP-1363: نسخةُ قالب المرافق — بس لو هذا المصنعُ يرسمها فعلًا
         st2, r = upload({"sig": it["sig"], "page": page, "jpg": base64.b64encode(jpg).decode(), **pics, **({"slot": it["slot"]} if it.get("slot") else {}),
-                         **({"tpl": it["tpl"]} if it.get("tpl") in CP_TPLS else {}),
                          **({"dirty": it["_dirty"]} if it.get("_dirty") else {}),
                          **({"dirty_at": it["_dirty_at"]} if it.get("_dirty_at") else {})})   # 🖼️ WP-1400: ترتيبُ الموديل الناقص
         if st2 == 200 and r.get("ok"): up += 1; say("   ✅", tag)

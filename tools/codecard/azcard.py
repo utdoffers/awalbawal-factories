@@ -673,59 +673,6 @@ def page_html(it, pg):
 
 
 
-# ➕ ═══ WP-995 — قالبُ «المرافق» (cp1): الصيدةُ كبيرةً فوق · «+ ويكمّلها» · ما يكمّلها تحت · «الاثنين معًا / توفّر» ═══
-#   بعد التصوّر الذي أرسله Claude 8/11 (حفاضات بيبي جوي + مناديلها · مكواة براون + طاولة كي) وقوله «اعتمد وابني».
-#   ألوانُ قالب ab1 نفسُها وخطُّه · لا رابطَ ولا سعرَ يُكتب هنا: كلُّه من الخادم (lib/companion.js · cpCardItem).
-CSS_CP = CSS + """
-/* 🖼️ WP-1363 (قوله 5/12 «ليش دايم الصور صغيره» ثمّ «١ و٢»): كان مكانُ الصورة 400 من 1000 والصورةُ ما تكبر فوق حجمها (max-*)
-   وحوافُّها البيضاء ما تنقص ⇒ قِيس 3–5/12: 13 من 13 بطاقة مرافق منتجُها صغير. الآن: نصفُ البطاقة تقريبًا وطولُها كلّه،
-   والصورةُ (مقصوصةُ الحواف · prep_card_imgs) تملأ مكانَها (contain) — وحارسُ «صورة صغيرة» يقيسها مثل التجميعات. */
-.cp-main{margin-top:28px;padding:24px 30px;flex:1.35;gap:26px;min-height:0}
-.cp-comp{padding:20px 28px;flex:.8;gap:24px;min-height:0}
-.cp .pic{align-self:stretch;min-height:0}
-.cp-main .pic{width:48%}.cp-comp .pic{width:40%}
-.cp .pic img{width:100%;height:100%;max-width:none;max-height:none;object-fit:contain}
-.cp .nm{line-height:56px} .cp-comp .nm{line-height:48px}   /* 🔡 WP-1363: بسطر 1.45 الاسمُ يفيض بكسلًا (105 على 104) ⇒ CARDS_FIT_JS يصغّر خطّ البطاقة كلّها لـ22 — قِيس 5/12 */
-.card.cp-main,.card.cp-comp{display:flex}
-.cp .info{justify-content:center}
-.cp .tag{align-self:flex-start;background:#fdf3d6;color:#a07c11;font-weight:700;font-size:21px;border-radius:12px;padding:4px 14px;margin-bottom:14px}
-.cp .nm{font-size:36px;-webkit-line-clamp:3} .cp-comp .nm{font-size:30px;-webkit-line-clamp:2}
-.cp .now{font-size:58px} .cp-comp .now{font-size:46px} .cp .cur{font-size:26px;font-weight:700}
-.cp .was{font-size:28px} .cp .off{font-size:28px;padding:3px 14px;border-radius:12px}
-.plus{display:flex;align-items:center;gap:16px;margin:18px 6px}
-.plus .c{width:58px;height:58px;border-radius:50%;background:#e0a91a;color:#fff;font-size:44px;font-weight:700;display:flex;align-items:center;justify-content:center;line-height:1}
-.plus .t{font-size:30px;font-weight:700;white-space:nowrap}.plus .t span{color:#a07c11}
-.plus .ln{flex:1;border-top:3px dashed #ddd5c6}
-.cbox{background:#fdf3d6;border-radius:20px;display:flex;justify-content:space-around;padding:14px 0;margin-top:20px}
-.cbox div{text-align:center}.cbox .bl{font-size:20px}.cbox .bv{font-size:40px;line-height:1.2}
-"""
-
-
-CP_TPLS = {"cp1-wp1363"}   # 🖼️ WP-1363: نسخُ قالب المرافق اللي يرسمها هذا المصنع — azrun يرجّعها للخادم فيعرف إنّ البطاقة بالقالب الجديد (المراجع: الخادمُ ما يختمها من نفسه)
-
-
-def cp_cell(p, cls, tag=""):
-    img = ('<img src="%s">' % E(p["img"])) if p.get("img") else ""
-    was = ('<span class="was">%s</span><span class="off" dir="ltr">-%s%%</span>' % (E(p.get("was")), E(p.get("pct")))) if p.get("was") not in (None, "") else ""
-    pf = (' data-pf="%.3f"' % float(p["pf"])) if p.get("pf") is not None else ""   # 🖼️ WP-1363: امتلاءُ المنتج داخل صورته (حارسُ PIC_FILL_JS)
-    return ('<div class="card %s"%s><div class="pic">%s</div><div class="info">%s<div class="nm">%s</div>'
-            '<div class="pr"><span class="now">%s</span><span class="cur">ريال</span>%s</div></div></div>'
-            % (cls, pf, img, ('<div class="tag">%s</div>' % E(tag)) if tag else "", NM(p.get("name")), E(p.get("price")), was))
-
-
-def comp_html(it, pg):
-    items = pg.get("items") or []
-    main = next((x for x in items if x.get("role") == "main"), items[0] if items else {})
-    comp = next((x for x in items if x.get("role") == "comp"), items[1] if len(items) > 1 else {})
-    box = "".join('<div><div class="bl">%s</div><div class="bv">%s</div></div>' % (E(a), E(b)) for a, b in (it.get("box") or []))
-    return ('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><style>%s</style></head><body class="cp">'
-            '<div class="top"><div class="logo"><b>✓</b>العروض أول بأول</div><div class="pill">%s · <span>%s</span></div></div>'
-            '%s<div class="plus"><div class="c">+</div><div class="t">%s <span>%s</span></div><div class="ln"></div></div>%s'
-            '%s<div class="foot"><div>الأسعار %s · تتغير بأي لحظة</div><div dir="ltr">@awalbawal_sa</div></div>'
-            '</body></html>') % (CSS_CP, E(it.get("pill") or "صيدة اليوم"), E(it.get("store") or "أمازون"),
-                                 cp_cell(main, "cp-main", "🔥 الصيدة"), E(it.get("lead")), E(it.get("why") or ""), cp_cell(comp, "cp-comp"),
-                                 ('<div class="cbox">%s</div>' % box) if box else "", E(it.get("date")))
-
 # 🖼️ ═══ WP-1005 (D-295) — بطاقةُ التجميعة المخلوطة (قالب mx1 · نوفمبر الفاتح) ═══
 #   قوله 9/11 «الوضع المهم ليس ما فيهم صور» ثمّ «طيب طبق الشعار وعطني تصور» ثمّ «ابني» على التصوّر:
 #   لكلِّ متجرٍ خانة — شعارُه (أوّلُ مصدرٍ يتحمّل بحجمٍ يُقرأ) وإلّا الحرفُ بلونه · الاسم · الوصف · الكودُ بشريطٍ أسود
@@ -1411,11 +1358,10 @@ def render_az(it, scale=2):
             it["_text"] = so_all_noimg(it)   # 🖼️ WP-1569: ما بقي ولا صورة ⇒ أشرطةٌ نصّيّة بأيقوناتها
             if it["_text"]: print("   📝 ما بقي ولا صورة عرض ⇒ التخطيط النصّي (أيقونة + اسم + عرض كبير)")
         elif it.get("layout") == "ae1": prep_ae_imgs(it)   # 🖼️🧽 WP-1445: صورةٌ بلا بنر من معرض المنتج ثمّ قصُّ الصبح نفسُه
-        else: prep_card_imgs(it)   # 🖼️ WP-1004: حوافُّ صور التجميعات مقصوصة · 🖼️ WP-1363: والمرافقُ (cp1) معها — كانت مستثناة فنزلت صورُها صغيرة
+        else: prep_card_imgs(it)   # 🖼️ WP-1004: حوافُّ صور التجميعات مقصوصة
         for pg in it.get("pages") or []:
             path = os.path.join(HERE, "_azcard_%d.html" % pg["page"])
-            # ➕ WP-995: بطاقةُ المرافق بقالبها (cp1)
-            html_ = mix_html(it, pg) if mx else ((so_text_html(it, pg) if it.get("_text") else offers_html(it, pg)) if so else (comp_html(it, pg) if it.get("layout") == "cp1" else (guide_html(it, pg) if guide else page_html(it, pg))))
+            html_ = mix_html(it, pg) if mx else ((so_text_html(it, pg) if it.get("_text") else offers_html(it, pg)) if so else (guide_html(it, pg) if guide else page_html(it, pg)))
             if sz: html_ = size_html(it, pg)   # 🧮 WP-1870
             if vs: html_ = vs_html(it, pg)   # 🆚 WP-1951
             open(path, "w", encoding="utf-8").write(html_)
@@ -1429,7 +1375,7 @@ def render_az(it, scale=2):
             broken = pgw.evaluate("[...document.images].filter(i=>!i.complete||!i.naturalWidth).length")
             pgw.evaluate(FIT_JS, FIT_MIN)
             lp = None
-            if not guide and it.get("layout") not in ("cp1", "mx1") and not sz and not vs and not (so and it.get("_text")):   # 🖼️ WP-1569: النصّيُّ بلا صور ⇒ لا «فوق أو جنب» ولا «صورة صغيرة»
+            if not guide and it.get("layout") != "mx1" and not sz and not vs and not (so and it.get("_text")):   # 🖼️ WP-1569: النصّيُّ بلا صور ⇒ لا «فوق أو جنب» ولا «صورة صغيرة»
                 lp = pgw.evaluate(LAYOUT_PICK_JS)
                 print("   📐 صفحة", pg["page"], "⇐ الصورة", "جنب" if lp["mode"] == "ph" else "فوق", ("· تضييق " + lp["t"]) if lp["t"] else "", "· مساحة المنتج: فوق", lp["pv"], "· جنب", lp["ph"], "· أصغر بطاقة", lp["min"])
             pgw.evaluate(CARDS_FIT_JS)
@@ -1440,7 +1386,7 @@ def render_az(it, scale=2):
             # 🖼️ WP-1004: حارسُ «صورة صغيرة» ⇒ عيبٌ يوقف الصفحة · 🖼️ WP-1015: يُقاس بعد التضييق (ما يراه القارئ) وبالمساحة **والامتلاء** معًا
             small = []   # 🖼️ WP-1208: أرقامُ البطاقات (بترتيب منتجات الصفحة) اللي منتجُها صغيرٌ فعلًا — الخادمُ يبدّلها
             if sz or vs: over = list(over) + pgw.evaluate(SZ_OVER_JS if sz else VS_OVER_JS)
-            if lp or it.get("layout") == "cp1" or sz or vs:   # 🖼️ WP-1363: بطاقةُ المرافق يحرسها «صورة صغيرة» كالتجميعات (كانت بلا حارس)
+            if lp or sz or vs:
                 for x in pic_small(pgw.evaluate(PIC_FILL_JS)):
                     over = list(over) + [x["why"]]; small.append(x["i"])
             # 🖼️ WP-1210 (ب): صورةٌ ما نزلت ⇒ عيبٌ يوقف الصفحة ورقمُ بطاقتها مع «الصغيرة» (الخادمُ يبدّلها بنفس الباب)
