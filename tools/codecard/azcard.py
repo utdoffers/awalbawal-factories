@@ -1261,7 +1261,7 @@ h1{font-size:54px;font-weight:700;line-height:1.3;text-align:center;margin:-10px
 .pic{flex:1;min-height:0;margin:10px 10px 4px;display:flex;align-items:center;justify-content:center}
 .pic img{width:100%%;height:100%%;object-fit:contain;display:block}
 .nm{font-size:27px;font-weight:700;line-height:1.45;white-space:nowrap;overflow:hidden;margin:0 8px}
-.no{font-size:22px;line-height:1.3;white-space:nowrap;color:#8a3b3b;margin:0 8px;padding-bottom:6px}
+.no{font-size:22px;line-height:1.3;color:#8a3b3b;margin:0 8px;padding-bottom:6px} .no span{display:inline-block;white-space:nowrap}
 .ok{background:#13795b;color:#fff;padding:3px 6px 8px}
 .ok .t{font-size:28px;font-weight:700;line-height:1.25;white-space:nowrap} .ok .u{font-size:25px;line-height:1.1;white-space:nowrap} .ok b{font-size:42px;margin:0 4px}
 .foot{display:flex;justify-content:space-between;font-size:21px;color:#55607a} .foot b{color:#18233a}
@@ -1281,7 +1281,7 @@ def size_html(it, pg):
         if not ps: continue
         out += '<div class="sec %s"><div class="bar">%s</div><div class="row" style="grid-template-columns:repeat(%d,minmax(0,1fr))">' % (side, title, len(ps))
         for p in ps:
-            out += ('<div class="card" data-pf="%s"><div class="pic">%s</div><div class="nm">%s</div><div class="no">✗ %s · %s</div>'
+            out += ('<div class="card" data-pf="%s"><div class="pic">%s</div><div class="nm">%s</div><div class="no"><span>✗ %s</span> <span>(%s)</span></div>'   # 📦 WP-2015: «5 عبوات × 2000 منديل» أطول ⇒ ينزل سطرين
                     '<div class="ok"><div class="t">✓ %s</div><div class="u">%s<b><bdi>%s</bdi></b>%s</div></div></div>') % (
                     p.get("pf", 1), '<img src="%s">' % e(p["img"]) if p.get("img") else "", e(p["name"]), e(p["lose"]), e(p["lose_u"]), e(p["win"]), e(p["the"]), e(p["v"]), e(p["cur"]))
         out += "</div></div>"
