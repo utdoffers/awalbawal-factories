@@ -235,6 +235,11 @@ def render_yt(src, png, wav, out, wid, hei, dur):
     if r.returncode != 0 or not os.path.exists(out): return None, r.stderr.decode()[-300:]
     return out, None
 
+def yt_sheet(path):
+    """👀 WP-2053: 8 لقطات من المقطع كما بينزل — يشوفها المراجعُ في الخادم قبل الحجز."""
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vf", "fps=8/8.75,scale=405:720,tile=4x2:padding=10:color=white", "-frames:v", "1", "-q:v", "3", "-f", "image2pipe", "-c:v", "mjpeg", "-"], capture_output=True)
+    return base64.b64encode(r.stdout).decode("ascii")
+
 def yt_code_slot(a, slot, code, day, rnd):
     """🎟️ WP-931: خانةُ «قائمة أكواد» أو «بطاقة متجر» — مادّتُها من الخادم، تُرسم هنا وتُرفع. يُرجع 1 إن رُفع."""
     import hashlib, ytcodes
@@ -295,7 +300,7 @@ def yt_xvid_slot(a, slot, item, code, day, rnd):
         shutil.copy(path, os.path.join(dd, key + ".mp4"))
         say(f"   🧪 جافّ: {key} · {os.path.getsize(path)//1000}KB · {p[0]}x{p[1]} {p[2]:.0f}ث"); return 1
     # النصُّ وكلمةُ البحث يعيدهما الخادمُ من الطابور (src_id) — لا يكتبهما المصنع
-    cl = api_post("/api/yt/claim", {"key": key, "type": "product", "src_id": "x:" + str(item["id"]), "at": slot["at"]})
+    cl = api_post("/api/yt/claim", {"key": key, "type": "product", "src_id": "x:" + str(item["id"]), "at": slot["at"], "sheet": yt_sheet(path)})
     if not cl.get("ok"):
         say("   ⚠️ الخادم ما حجز:", cl.get("why") or cl)
         if cl.get("stop"): raise YtStop(cl.get("why"))
@@ -722,7 +727,8 @@ def main_youtube(a):
                     if a.dry:
                         say(f"   🧪 جافّ: {key} · {os.path.getsize(path)//1000}KB · {p[0]}x{p[1]} {p[2]:.0f}ث"); done = True; break
                     cl = api_post("/api/yt/claim", {"key": key, "type": "product", "kind": k["kind"], "title": title, "search": k["search"],
-                                                    "tags": k.get("tags") or [], "src_id": c["id"], "at": slot["at"]})
+                                                    "tags": k.get("tags") or [], "src_id": c["id"], "at": slot["at"], "sheet": yt_sheet(path)})
+                    if cl.get("bad"): say("   👀", cl.get("why")); no("المراجع رفض الفيديو"); continue   # WP-2053: الثاني يتجرّب
                     if not cl.get("ok"):
                         say("   ⚠️ الخادم ما حجز:", cl.get("why") or cl)
                         if cl.get("stop"): raise YtStop(cl.get("why"))
