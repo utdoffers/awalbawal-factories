@@ -641,7 +641,8 @@ def main_youtube(a):
     used_vid = {str(x) for x in (clips or {}).get("vids") or []}
     vid_key = lambda u: (re.search(r"/(\d{6,})\.mp4(?:$|\?)", str(u)) or [None, str(u)])[1]
     scans = [YT_SCANS]   # سقفُ ما يُفحص في الدورة (الوقت)
-    pool = [k for k in kinds if k["kind"] not in used_recent]
+    off = st.get("off")   # 🗓️ WP-2057: كلماتُ اللي برّا موسمه من الخادم (lib/goodseason.js) — ما يُصطاد ولا يُرسم
+    pool = [k for k in kinds if k["kind"] not in used_recent and not (off and re.search(off, k["search"]))]
     # 🔀 WP-931: خاناتُ الأكواد لا تحتاج أنواعًا — فخلوُّ الأنواع يوقف مقاطعَ المنتج وحدها لا الدورة
     is_code = lambda s: s.get("type") in ("codes", "card") and s.get("material")
     is_sh = lambda s: s.get("store") == "shein" and s.get("sh")   # 🔁👗 WP-1509: خانةُ شي إن مادّتُها من الخادم
