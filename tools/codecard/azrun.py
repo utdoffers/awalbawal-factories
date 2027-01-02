@@ -30,6 +30,8 @@ KINDS = [("azbrands", lambda: api("/api/azbrands/card/todo"), lambda b: api_post
          ("azsize", lambda: api("/api/azsize/card/todo"), lambda b: api_post("/api/azsize/card/upload", b), "🧮", "sz"),
          # 🆚 WP-1951: المقارنة اليومية (11:00 الحسم · 11:30 النشر) بقالب vs1
          ("azvs", lambda: api("/api/azvs/card/todo"), lambda b: api_post("/api/azvs/card/upload", b), "🆚", "vs"),
+         # 🎁 WP-2066: قائمةُ أمازون في منشور المكافأة (10:30 الحسم · 11:00 النشر) بقالب ag1
+         ("bountylist", lambda: api("/api/bountylist/card/todo"), lambda b: api_post("/api/bountylist/card/upload", b), "🎁", "bl"),
          # 🖼️ WP-1005 (D-295): بطاقةُ التجميعة المخلوطة (الصبح 10:00 · المغرب 19:00) بقالب mx1 — بندٌ لكلِّ خانة ببصمة خطّتها
          ("mixcard", lambda: api("/api/mixcard/card/todo"), lambda b: api_post("/api/mixcard/card/upload", b), "🧺", "mx")]
 
@@ -38,7 +40,7 @@ KINDS = [("azbrands", lambda: api("/api/azbrands/card/todo"), lambda b: api_post
 #   فتنزل الصفحاتُ السليمة تصميمًا والممنوعةُ بصور منتجاتها، ويرنّ الجرس «card_short». المخلوطةُ لها بابٌ غيرُها.
 #   🖼️ WP-1208: ومع البلاغ أرقامُ بطاقات المنتجات الصغيرة فعلًا (`small`) ⇒ الخادمُ يطلّعها من القائمة ويدخل بديلُها ويُنادى المصنعُ من جديد.
 #   🖼️ WP-1210: وبطاقةُ المخلوطة/متجر اليوم (mixcard) تبلّغ كذلك بخانتها — صورةٌ ما نزلت ⇒ منتجُها يطلع ويدخل بديلُه من منتجات المتجر نفسِه.
-BLOCK_REPORT = {"azbrands", "azgrocery", "aebrands", "aeguide", "azguide", "azsize", "azvs", "mixcard"}
+BLOCK_REPORT = {"azbrands", "azgrocery", "aebrands", "aeguide", "azguide", "azsize", "azvs", "mixcard", "bountylist"}
 
 
 def one(route, todo, upload, icon, pre):
